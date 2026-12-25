@@ -110,7 +110,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v1';
+const VERSAO='margem-v2';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -227,8 +227,9 @@ function numeradas(mes){const cont={E:0,G:0,F:0,EF:0};
 function setores(){const s=new Map();
  for(const t of transacoes()){const k=norm(t.setor);if(k&&!s.has(k))s.set(k,t.setor)}
  return[...s.values()].sort((a,b)=>a.localeCompare(b,'pt-BR'))}
-function pessoasPlanejar(){const base=['Alan Miguel','Bruna','Priscila','Walan','Casa'];
- for(const r of porTipo('pessoa'))if(!base.some(b=>norm(b)===norm(r.dados.nome)))base.push(r.dados.nome);
+function pessoasPlanejar(){const base=[];
+ for(const r of porTipo('pessoa')){const nome=String(r.dados.nome||'').trim();
+  if(nome&&!base.some(b=>norm(b)===norm(nome)))base.push(nome)}
  return base}
 function categoriasPlanejar(){const base=['Roupa','Remédio','Sapato','Material escolar','Comida','Transporte','Outro'];
  for(const r of porTipo('categoria'))if(!base.some(b=>norm(b)===norm(r.dados.nome)))base.push(r.dados.nome);
@@ -238,14 +239,14 @@ function categoriasPlanejar(){const base=['Roupa','Remédio','Sapato','Material 
 const AJUDAS={
  inicio:'Saldo principal é o dinheiro das entradas fixas/salário menos gastos e o que já foi guardado. Renda extra não entra aqui: ela fica só na aba Fontes.',
  fontes:'Fonte de renda extra: o saldo azul fica só aqui e na hora de poupar. Gastar dela entra como saída diária dela, sem mexer no saldo principal.',
- planejar:'Anota o que precisa comprar. Simular não desconta nada; só quando aprovar é que desconta e entra nas saídas.',
+ planejar:'Aqui tu anota os gastos futuros e as compras planejadas de cada pessoa: roupa, remédio, sapato, material escolar...\nPrimeiro adiciona os integrantes com os nomes que tu quiser, no botão + Novo integrante.\nSimular não desconta nada nem entra como gasto: é só pra ver como fica o saldo.\nSó quando aprovar é que desconta na hora, da origem que tu escolher (saldo principal ou renda extra), e entra em Saídas com o nome de quem aprovou do lado.',
  estatisticas:'Gráficos separados: gastos diários, gastos fixos, entradas diárias e entradas fixas, por setor.',
  meta:'Guardar primeiro: separa o valor no intocável escolhendo de onde sai. Nada desconta sozinho.',
  codigos:'Cada pessoa tem sua conta e seu código. Quem conectar o código da outra entra na mesma conta: os dois veem tudo, e cada lançamento mostra o nome de quem fez.',
  bancos:'Anota quanto tem em cada banco. É só acompanhamento: não muda o saldo principal sozinho.',
  login:'Cria teu acesso com nome, e-mail e senha que tu escolher. Depois, na aba Códigos, conecta com a outra pessoa pra virar uma conta só.'};
 function ajuda(chave){return `<button class="ajuda" onclick="abrirAjuda('${chave}')" aria-label="Explicação">?</button>`}
-function abrirAjuda(chave){abrirFolha(`<h2>Como funciona</h2><p>${esc(AJUDAS[chave]||'')}</p>
+function abrirAjuda(chave){abrirFolha(`<h2>Como funciona</h2><p>${esc(AJUDAS[chave]||'').replace(/\n/g,'<br>')}</p>
  <button class="btn" style="width:100%" onclick="fecharFolha()">Entendi</button>`)}
 function abrirFolha(html){fecharFolha();const d=document.createElement('div');
  d.className='folha';d.id='folha';d.innerHTML=`<div class="caixa">${html}</div>`;
@@ -471,6 +472,7 @@ async function salvarPoupar(){const valor=lerValor('pValor');
  await acao(async()=>{await criarRegistro('poupanca',{valor,fonteId,data:hoje()});fecharFolha()})}
 
 function telaPlanejar(){const pessoas=pessoasPlanejar();const cats=categoriasPlanejar();
+ if(filtroPessoa!=='Todos'&&!pessoas.includes(filtroPessoa))filtroPessoa='Todos';
  const lista=planejados().filter(p=>filtroPessoa==='Todos'||p.pessoa===filtroPessoa)
   .sort((a,b)=>(a.status===b.status?0:a.status==='pendente'?-1:1));
  const pendentes=planejados().filter(p=>p.status==='pendente');
@@ -490,12 +492,14 @@ function telaPlanejar(){const pessoas=pessoasPlanejar();const cats=categoriasPla
   ||'<p class="pequeno">Nada planejado aqui ainda.</p>'}
  </div>
  <div class="card"><h2>+ Anotar gasto futuro</h2>
- <label>Pra quem</label><select id="plPessoa">${pessoas.map(p=>`<option>${esc(p)}</option>`).join('')}</select>
+ <label>Pra quem</label>${pessoas.length?`<select id="plPessoa">${pessoas.map(p=>`<option>${esc(p)}</option>`).join('')}</select>`
+  :`<p class="pequeno">Ainda não tem ninguém aqui. Adiciona o nome das pessoas no botão <b>+ Novo integrante</b> ali em cima.</p>
+  <input type="hidden" id="plPessoa" value="">`}
  <label>Tipo</label><div class="chips" id="plCats">${cats.map((c,i)=>`<button class="chip ${i===0?'sel':''}"
    onclick="selChip(this,'plCategoria')">${esc(c)}</button>`).join('')}
   <button class="chip" onclick="adicionarCategoria()">+ Nova opção</button></div>
  <input type="hidden" id="plCategoria" value="${esc(cats[0])}">
- <label>O que precisa comprar</label><input id="plDesc" placeholder="Ex.: tênis do Alan">
+ <label>O que precisa comprar</label><input id="plDesc" placeholder="Ex.: tênis novo">
  <label>Valor (R$)</label><input id="plValor" inputmode="decimal" placeholder="0,00">
  <button class="btn" style="width:100%" onclick="salvarPlanejado()">Anotar</button></div>`}
 function selChip(el,campo){el.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.remove('sel'));
@@ -517,6 +521,7 @@ async function salvarCategoria(){const nome=($('ncNome').value||'').trim();
  await acao(async()=>{if(!categoriasPlanejar().some(c=>norm(c)===norm(nome)))
   await criarRegistro('categoria',{nome});fecharFolha()})}
 async function salvarPlanejado(){const valor=lerValor('plValor');
+ if(!$('plPessoa').value){aviso('Adiciona um integrante primeiro, no botão + Novo integrante.');return}
  if(valor<=0){aviso('Coloca o valor.');return}
  await acao(async()=>{await criarRegistro('planejado',{pessoa:$('plPessoa').value,
   categoria:$('plCategoria').value,descricao:($('plDesc').value||'').trim(),valor,
