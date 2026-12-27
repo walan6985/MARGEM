@@ -110,7 +110,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v8';
+const VERSAO='margem-v9';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -135,16 +135,16 @@ let telaAuth='entrar',msgAuth='',erroAuth='',carregando=false;
 let filtroPessoa='Todos',instalarEvento=null,mostrarBancosMarcados=false;
 let vozAtiva=localStorage.getItem('margem-voz-ativa')!=='0';
 let desbloqueado=!vozAtiva,msgVoz='';
-const FRASE_VOZ='abre margem';
+const FRASE_VOZ='money';const VARIANTES_VOZ=['money','manei','mane','mani','money money'];
 function tentarFrase(texto){const t=norm(texto);
- if(t.includes(FRASE_VOZ)){desbloqueado=true;msgVoz='';render()}
+ if(VARIANTES_VOZ.some(v=>t.includes(v))){desbloqueado=true;msgVoz='';render()}
  else{msgVoz='Frase não reconhecida: "'+texto+'". Tenta de novo.';render()}}
 function ouvirVoz(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){msgVoz='Este navegador não ouve voz. Digita a frase aí embaixo.';render();return}
  const rec=new SR();rec.lang='pt-BR';rec.interimResults=false;rec.maxAlternatives=3;
  msgVoz='🎙️ Ouvindo… fala a frase';render();
  rec.onresult=e=>{const alts=[...e.results[0]].map(a=>a.transcript);
-  const certa=alts.find(a=>norm(a).includes(FRASE_VOZ));
+  const certa=alts.find(a=>VARIANTES_VOZ.some(v=>norm(a).includes(v)));
   tentarFrase(certa||alts[0]||'')};
  rec.onerror=e=>{msgVoz='Não consegui ouvir ('+e.error+'). Permite o microfone ou digita a frase.';render()};
  try{rec.start()}catch(e){msgVoz='Não consegui abrir o microfone. Digita a frase.';render()}}
@@ -152,11 +152,11 @@ function telaBloqueioVoz(){return `<main><div class="card" style="margin-top:40p
  <div class="logo">Margem<b>.</b></div>
  <p style="font-size:44px;margin:10px 0">🔒</p>
  <p><b>Desbloqueio por voz</b></p>
- <p class="pequeno">Toca no microfone e fala:<br><b style="font-size:18px">"Abre, Margem"</b></p>
+ <p class="pequeno">Toca no microfone e fala:<br><b style="font-size:22px">"Money!"</b></p>
  <button class="btn ouro" style="width:100%;padding:16px;font-size:18px" onclick="ouvirVoz()">🎙️ Falar frase</button>
  ${msgVoz?`<p class="pequeno" style="margin-top:10px">${esc(msgVoz)}</p>`:''}
  <label style="text-align:left">Ou digita a frase</label>
- <input id="fraseVoz" placeholder="abre margem" autocomplete="off">
+ <input id="fraseVoz" placeholder="money" autocomplete="off">
  <button class="btn" style="width:100%" onclick="tentarFrase(document.getElementById('fraseVoz').value)">Desbloquear</button>
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="sair()">Sair</button>
  </div></main>`}
@@ -755,7 +755,7 @@ function telaConfig(){return `<div class="card"><h2>⚙️ Configurações</h2>
  <label>Desbloqueio por voz ao abrir</label><div class="chips">
   <button class="chip ${vozAtiva?'sel':''}" onclick="vozAtiva=true;localStorage.setItem('margem-voz-ativa','1');render()">🎙️ Ligado</button>
   <button class="chip ${!vozAtiva?'sel':''}" onclick="vozAtiva=false;desbloqueado=true;localStorage.setItem('margem-voz-ativa','0');render()">Desligado</button></div>
- <p class="pequeno">Frase: "Abre, Margem". É uma trava extra pra mostrar — quem tem áudio da tua voz consegue abrir, então não troca a senha do login.</p>
+ <p class="pequeno">Frase: "Money". É uma trava extra pra mostrar — quem tem áudio da tua voz consegue abrir, então não troca a senha do login.</p>
  <button class="btn fantasma" style="width:100%" onclick="editarPerfil()">✏️ Editar perfil (nome e e-mail)</button>
  <button class="btn vermelho" style="width:100%;margin-top:10px" onclick="sair()">Sair</button>
  <p class="pequeno" style="text-align:center;margin-top:12px">Margem · ${VERSAO}</p></div>`}
