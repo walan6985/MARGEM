@@ -110,7 +110,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v9';
+const VERSAO='margem-v10';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -136,29 +136,25 @@ let filtroPessoa='Todos',instalarEvento=null,mostrarBancosMarcados=false;
 let vozAtiva=localStorage.getItem('margem-voz-ativa')!=='0';
 let desbloqueado=!vozAtiva,msgVoz='';
 const FRASE_VOZ='money';const VARIANTES_VOZ=['money','manei','mane','mani','money money'];
+let vozOk=false;
 function tentarFrase(texto){const t=norm(texto);
- if(VARIANTES_VOZ.some(v=>t.includes(v))){desbloqueado=true;msgVoz='';render()}
- else{msgVoz='Frase não reconhecida: "'+texto+'". Tenta de novo.';render()}}
+ if(VARIANTES_VOZ.some(v=>t.includes(v))){vozOk=true;msgVoz='';render();
+  setTimeout(()=>{desbloqueado=true;vozOk=false;render()},800)}
+ else{msgVoz='Não reconheci. Toca em Entrar e tenta de novo.';render()}}
 function ouvirVoz(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){msgVoz='Este navegador não ouve voz. Digita a frase aí embaixo.';render();return}
+ if(!SR){msgVoz='Este navegador não ouve voz. Usa o Chrome no celular.';render();return}
  const rec=new SR();rec.lang='pt-BR';rec.interimResults=false;rec.maxAlternatives=3;
- msgVoz='🎙️ Ouvindo… fala a frase';render();
+ msgVoz='🎙️ Ouvindo…';render();
  rec.onresult=e=>{const alts=[...e.results[0]].map(a=>a.transcript);
   const certa=alts.find(a=>VARIANTES_VOZ.some(v=>norm(a).includes(v)));
   tentarFrase(certa||alts[0]||'')};
- rec.onerror=e=>{msgVoz='Não consegui ouvir ('+e.error+'). Permite o microfone ou digita a frase.';render()};
- try{rec.start()}catch(e){msgVoz='Não consegui abrir o microfone. Digita a frase.';render()}}
-function telaBloqueioVoz(){return `<main><div class="card" style="margin-top:40px;text-align:center">
+ rec.onerror=e=>{msgVoz='Não consegui ouvir. Permite o microfone e toca em Entrar de novo.';render()};
+ try{rec.start()}catch(e){msgVoz='Não consegui abrir o microfone. Toca em Entrar de novo.';render()}}
+function telaBloqueioVoz(){return `<main><div class="card" style="margin-top:60px;text-align:center">
  <div class="logo">Margem<b>.</b></div>
- <p style="font-size:44px;margin:10px 0">🔒</p>
- <p><b>Desbloqueio por voz</b></p>
- <p class="pequeno">Toca no microfone e fala:<br><b style="font-size:22px">"Money!"</b></p>
- <button class="btn ouro" style="width:100%;padding:16px;font-size:18px" onclick="ouvirVoz()">🎙️ Falar frase</button>
- ${msgVoz?`<p class="pequeno" style="margin-top:10px">${esc(msgVoz)}</p>`:''}
- <label style="text-align:left">Ou digita a frase</label>
- <input id="fraseVoz" placeholder="money" autocomplete="off">
- <button class="btn" style="width:100%" onclick="tentarFrase(document.getElementById('fraseVoz').value)">Desbloquear</button>
- <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="sair()">Sair</button>
+ <p style="font-size:54px;margin:16px 0">${vozOk?'✔️':'🔒'}</p>
+ ${msgVoz?`<p class="pequeno">${esc(msgVoz)}</p>`:''}
+ <button class="btn ouro" style="width:100%;padding:18px;font-size:20px" onclick="ouvirVoz()">Entrar</button>
  </div></main>`}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalarEvento=e;render()});
 function aplicarTema(){document.body.classList.toggle('claro',tema==='claro');
@@ -288,6 +284,7 @@ const AJUDAS={
  meta:'Guardar primeiro: separa o valor no intocável escolhendo de onde sai. Nada desconta sozinho.',
  codigos:'Cada pessoa tem sua conta e seu código. Quem conectar o código da outra entra na mesma conta: os dois veem tudo, e cada lançamento mostra o nome de quem fez.',
  bancos:'Primeiro cadastra teus bancos com + Novo banco. Depois, em Onde está cada dinheiro, escolhe em qual banco está o saldo principal, a poupança e cada fonte extra. O valor de cada banco atualiza sozinho: entrou ou saiu dinheiro daquilo que tá nele, o banco acompanha.',
+ voz:'Acesso com reconhecimento de voz: ao abrir o Margem, toca em Entrar e fala a frase secreta. Se reconhecer, aparece ✔️ e entra direto, sem digitar senha.\nÉ uma trava extra pra mostrar: quem tem áudio da tua voz falando a frase consegue abrir, então mantém a senha do login forte e o celular com digital.\nPra desligar, volta aqui no perfil e marca Desligado.',
  login:'Cria teu acesso com nome, e-mail e senha que tu escolher. Depois, na aba Códigos, conecta com a outra pessoa pra virar uma conta só.'};
 function ajuda(chave){return `<button class="ajuda" onclick="abrirAjuda('${chave}')" aria-label="Explicação">?</button>`}
 function abrirAjuda(chave){abrirFolha(`<h2>Como funciona</h2><p>${esc(AJUDAS[chave]||'').replace(/\n/g,'<br>')}</p>
@@ -752,10 +749,6 @@ function telaConfig(){return `<div class="card"><h2>⚙️ Configurações</h2>
   ${['',' #ffffff','#f2c14e','#38bdf8','#4ade80'].map(c=>`<button class="chip" onclick="corLetra='${c.trim()}';localStorage.setItem('margem-cor-letra',corLetra);aplicarTema();render()">${c.trim()?'●':'Padrão'}</button>`).join('')}</div>
  <label>Cor dos botões</label><div class="chips">
   ${['','#7c4dff','#16a34a','#0284c7','#db2777','#d99a16'].map(c=>`<button class="chip" onclick="corBotao='${c}';localStorage.setItem('margem-cor-botao',corBotao);aplicarTema();render()">${c?'●':'Padrão'}</button>`).join('')}</div>
- <label>Desbloqueio por voz ao abrir</label><div class="chips">
-  <button class="chip ${vozAtiva?'sel':''}" onclick="vozAtiva=true;localStorage.setItem('margem-voz-ativa','1');render()">🎙️ Ligado</button>
-  <button class="chip ${!vozAtiva?'sel':''}" onclick="vozAtiva=false;desbloqueado=true;localStorage.setItem('margem-voz-ativa','0');render()">Desligado</button></div>
- <p class="pequeno">Frase: "Money". É uma trava extra pra mostrar — quem tem áudio da tua voz consegue abrir, então não troca a senha do login.</p>
  <button class="btn fantasma" style="width:100%" onclick="editarPerfil()">✏️ Editar perfil (nome e e-mail)</button>
  <button class="btn vermelho" style="width:100%;margin-top:10px" onclick="sair()">Sair</button>
  <p class="pequeno" style="text-align:center;margin-top:12px">Margem · ${VERSAO}</p></div>`}
@@ -763,6 +756,9 @@ function editarPerfil(){abrirFolha(`<h2>✏️ Editar perfil</h2>
  <label>Nome</label><input id="perNome" value="${esc(meuNome())}">
  <label>E-mail de login</label><input id="perEmail" type="email" value="${esc(usuario.email||'')}">
  <label>Senha atual (pra trocar o e-mail)</label><input id="perSenha" type="password">
+ <label>Acesso com reconhecimento de voz ${ajuda('voz')}</label><div class="chips">
+  <button class="chip ${vozAtiva?'sel':''}" onclick="vozAtiva=true;localStorage.setItem('margem-voz-ativa','1');editarPerfil()">🎙️ Ligado</button>
+  <button class="chip ${!vozAtiva?'sel':''}" onclick="vozAtiva=false;desbloqueado=true;localStorage.setItem('margem-voz-ativa','0');editarPerfil()">Desligado</button></div>
  <button class="btn" style="width:100%" onclick="salvarPerfil()">Salvar</button>
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
 async function salvarPerfil(){const nome=($('perNome').value||'').trim();
