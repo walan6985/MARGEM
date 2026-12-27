@@ -110,7 +110,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v6';
+const VERSAO='margem-v7';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -317,7 +317,7 @@ function cabecalho(){return `<header><div class="logo">Margem<b>.</b></div>
  <button class="icone" onclick="editarPerfil()" aria-label="Editar perfil">✏️</button>
  <button class="icone" onclick="olhoAberto=!olhoAberto;localStorage.setItem('margem-olho',olhoAberto?'1':'0');render()" aria-label="Mostrar ou ocultar saldos">${olhoAberto?'👁️':'🙈'}</button>
  <button class="icone" onclick="aba='config';render()" aria-label="Configurações">⚙️</button></header>`}
-function navHTML(){const itens=[['inicio','🏠','Início'],['fontes','💙','Fontes'],
+function navHTML(){const itens=[['inicio','🏠','Início'],['bancos','🏦','Bancos'],['fontes','💙','Fontes'],
  ['planejar','🛒','Planejar'],['estatisticas','📊','Estatísticas'],['meta','🎯','Meta'],['codigos','🔑','Códigos']];
  return `<nav>${itens.map(([a,i,n])=>`<button class="${aba===a?'sel':''}" onclick="aba='${a}';render()"><span>${i}</span>${n}</button>`).join('')}</nav>`}
 function seletorMes(){return `<div class="linha" style="margin:6px 0">
@@ -368,25 +368,25 @@ function telaInicio(){const lista=numeradas(mesSel);
  <div class="card"><h2>Movimentos de ${nomeMes(mesSel)}</h2>
  ${lista.length?lista.slice().reverse().map(linhaMov).join(''):'<p class="pequeno">Nada lançado neste mês ainda.</p>'}
  </div>
- <div class="card"><h2>🏦 Bancos ${ajuda('bancos')}</h2>
+`}
+function telaBancos(){return `<div class="card"><h2>🏦 Bancos ${ajuda('bancos')}</h2>
  ${bancos().map(b=>`<div class="mov"><div style="flex:1"><b>${esc(b.nome)}</b></div>
   <span class="valor">${dinheiro(saldoBanco(b))}</span>
   <button class="ajuda" onclick="editarBanco('${b.id}')">✏️</button>
   <button class="ajuda" onclick="excluirRegistroConfirm('${b.id}','banco')">🗑</button></div>`).join('')||'<p class="pequeno">Nenhum banco anotado.</p>'}
  <button class="btn fantasma mini" onclick="editarBanco()">+ Novo banco</button>
- ${bancos().length?`<h2 style="margin-top:16px">Onde está cada dinheiro</h2>
- ${(!config().bancoSaldo||mostrarBancosMarcados)?`<label>Saldo principal</label>
- ${seletorBanco(config().bancoSaldo,"definirBancoDinheiro('bancoSaldo',this.value)")}`:''}
- ${(!config().bancoPoupanca||mostrarBancosMarcados)?`<label>Poupança intocável</label>
- ${seletorBanco(config().bancoPoupanca,"definirBancoDinheiro('bancoPoupanca',this.value)")}`:''}
- ${fontes().filter(f=>!f.bancoId||mostrarBancosMarcados).map(f=>`<label>${esc(f.nome)}</label>
- ${seletorBanco(f.bancoId||'',`definirBancoFonte('${f.id}',this.value)`)}`).join('')}
- ${(config().bancoSaldo&&config().bancoPoupanca&&fontes().every(f=>f.bancoId)&&!mostrarBancosMarcados)
-   ?'<p class="pequeno">✅ Todo dinheiro já tem banco marcado.</p>':''}
- <button class="btn fantasma mini" style="margin-top:8px" onclick="mostrarBancosMarcados=!mostrarBancosMarcados;render()">${mostrarBancosMarcados?'Esconder os já marcados':'Trocar banco de algum dinheiro'}</button>`
- :'<p class="pequeno" style="margin-top:8px">Cadastra um banco aí em cima pra marcar onde está cada dinheiro.</p>'}
- <div class="pequeno" style="margin-top:8px">Poupança intocável: <b>${dinheiro(totalGuardado())}</b>${nomeBanco(config().bancoPoupanca)?' no banco <b>'+esc(nomeBanco(config().bancoPoupanca))+'</b>':''}${guardadoExtra()>0?' (veio da renda extra: '+dinheiro(guardadoExtra())+')':''}</div>
- </div>`}
+ </div>
+ <div class="card"><details>
+ <summary style="font-weight:700;cursor:pointer">Onde está cada dinheiro ▾</summary>
+ ${bancos().length?`
+ <label>Saldo principal</label>
+ ${seletorBanco(config().bancoSaldo,"definirBancoDinheiro('bancoSaldo',this.value)")}
+ <label>Poupança intocável</label>
+ ${seletorBanco(config().bancoPoupanca,"definirBancoDinheiro('bancoPoupanca',this.value)")}
+ ${fontes().map(f=>`<label>${esc(f.nome)}</label>
+ ${seletorBanco(f.bancoId||'',`definirBancoFonte('${f.id}',this.value)`)}`).join('')}`
+ :'<p class="pequeno">Cadastra um banco aí em cima pra marcar onde está cada dinheiro.</p>'}
+ </details></div>`}
 
 function abrirLancamento(kind,fontePre){const listaFontes=fontes();
  abrirFolha(`<h2>${kind==='entrada'?'＋ Nova entrada':'－ Nova saída'}</h2>
@@ -757,7 +757,7 @@ function render(){aplicarTema();
   <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="sair()">Sair</button>
   </div></main>`;return}
  if(!usuario){$('raiz').innerHTML=telaAuthHTML();return}
- const telas={inicio:telaInicio,fontes:telaFontes,planejar:telaPlanejar,
+ const telas={inicio:telaInicio,bancos:telaBancos,fontes:telaFontes,planejar:telaPlanejar,
   estatisticas:telaEstatisticas,meta:telaMeta,codigos:telaCodigos,config:telaConfig};
  $('raiz').innerHTML=cabecalho()+'<main>'+(telas[aba]||telaInicio)()+'</main>'+navHTML()}
 (async function iniciar(){render();
