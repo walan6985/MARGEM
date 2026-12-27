@@ -110,7 +110,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v2';
+const VERSAO='margem-v3';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -175,11 +175,23 @@ const porTipo=t=>registros.filter(r=>r.tipo===t);
 const transacoes=()=>porTipo('transacao').map(r=>Object.assign({id:r.id,quem:r.criado_por_nome,criadoEm:r.criado_em},r.dados));
 const fontes=()=>porTipo('fonte').map(r=>Object.assign({id:r.id},r.dados));
 const bancos=()=>porTipo('banco').map(r=>Object.assign({id:r.id},r.dados));
+const nomeBanco=id=>{const b=bancos().find(x=>x.id===id);return b?b.nome:''};
+function seletorBanco(atual,onchange){return `<select onchange="${onchange}">
+ <option value="">— escolher banco —</option>
+ ${bancos().map(b=>`<option value="${b.id}" ${b.id===atual?'selected':''}>${esc(b.nome)}</option>`).join('')}
+ </select>`}
+async function definirBancoDinheiro(chave,bancoId){await acao(async()=>{
+ const dados=Object.assign({},config());dados[chave]=bancoId;
+ const c=porTipo('config')[0];
+ if(c)await atualizarRegistro(c.id,dados);else await criarRegistro('config',dados)})}
+async function definirBancoFonte(fonteId,bancoId){await acao(async()=>{
+ const f=fontes().find(x=>x.id===fonteId);if(!f)return;
+ await atualizarRegistro(fonteId,{nome:f.nome,saldoInicial:f.saldoInicial,bancoId})})}
 const poupancas=()=>porTipo('poupanca').map(r=>Object.assign({id:r.id,quem:r.criado_por_nome},r.dados));
 const planejados=()=>porTipo('planejado').map(r=>Object.assign({id:r.id,quem:r.criado_por_nome},r.dados));
 const recorrentes=()=>porTipo('recorrente').map(r=>Object.assign({id:r.id},r.dados));
 function config(){const c=porTipo('config')[0];
- return Object.assign({alvo:500000,guardarMes:1000,salario:0,diaGuardar:5,rendimento:0},c?c.dados:{})}
+ return Object.assign({alvo:500000,guardarMes:1000,salario:0,diaGuardar:5,rendimento:0,bancoSaldo:'',bancoPoupanca:''},c?c.dados:{})}
 async function criarRegistro(tipo,dados){const nome=meuNome();
  const r=await sb('margem_registros',{method:'POST',body:{conta_id:conta,tipo,dados,
   criado_por:usuario.id,criado_por_nome:nome}});
@@ -243,7 +255,7 @@ const AJUDAS={
  estatisticas:'Gráficos separados: gastos diários, gastos fixos, entradas diárias e entradas fixas, por setor.',
  meta:'Guardar primeiro: separa o valor no intocável escolhendo de onde sai. Nada desconta sozinho.',
  codigos:'Cada pessoa tem sua conta e seu código. Quem conectar o código da outra entra na mesma conta: os dois veem tudo, e cada lançamento mostra o nome de quem fez.',
- bancos:'Anota quanto tem em cada banco. É só acompanhamento: não muda o saldo principal sozinho.',
+ bancos:'Primeiro cadastra teus bancos com + Novo banco. Depois, em Onde está cada dinheiro, escolhe em qual banco está o saldo principal, a poupança e cada fonte extra. É só acompanhamento: não muda nenhum saldo sozinho.',
  login:'Cria teu acesso com nome, e-mail e senha que tu escolher. Depois, na aba Códigos, conecta com a outra pessoa pra virar uma conta só.'};
 function ajuda(chave){return `<button class="ajuda" onclick="abrirAjuda('${chave}')" aria-label="Explicação">?</button>`}
 function abrirAjuda(chave){abrirFolha(`<h2>Como funciona</h2><p>${esc(AJUDAS[chave]||'').replace(/\n/g,'<br>')}</p>
@@ -327,6 +339,7 @@ function telaInicio(){const lista=numeradas(mesSel);
  return `${seletorMes()}
  <div class="card"><div class="linha"><span class="pequeno">Saldo principal</span>${ajuda('inicio')}</div>
  <div class="saldo">${dinheiro(saldoPrincipal())}</div>
+ ${nomeBanco(config().bancoSaldo)?`<div class="pequeno">🏦 está no banco: <b>${esc(nomeBanco(config().bancoSaldo))}</b></div>`:''}
  <div class="pequeno">Guardado no intocável: <b>${dinheiro(totalGuardado())}</b> · falta ${dinheiro(Math.max(0,cfg.alvo-totalGuardado()))} pra meta</div>
  <div class="grandes">
   <button class="grande entrada" onclick="abrirLancamento('entrada')">＋ ENTRADA</button>
@@ -356,7 +369,15 @@ function telaInicio(){const lista=numeradas(mesSel);
   <button class="ajuda" onclick="editarBanco('${b.id}')">✏️</button>
   <button class="ajuda" onclick="excluirRegistroConfirm('${b.id}','banco')">🗑</button></div>`).join('')||'<p class="pequeno">Nenhum banco anotado.</p>'}
  <button class="btn fantasma mini" onclick="editarBanco()">+ Novo banco</button>
- <div class="pequeno" style="margin-top:8px">Poupança intocável: <b>${dinheiro(totalGuardado())}</b>${guardadoExtra()>0?' (veio da renda extra: '+dinheiro(guardadoExtra())+')':''}</div>
+ ${bancos().length?`<h2 style="margin-top:16px">Onde está cada dinheiro</h2>
+ <label>Saldo principal (${dinheiro(saldoPrincipal())})</label>
+ ${seletorBanco(config().bancoSaldo,"definirBancoDinheiro('bancoSaldo',this.value)")}
+ <label>Poupança intocável (${dinheiro(totalGuardado())})</label>
+ ${seletorBanco(config().bancoPoupanca,"definirBancoDinheiro('bancoPoupanca',this.value)")}
+ ${fontes().map(f=>`<label>${esc(f.nome)} (${dinheiro(saldoFonte(f))})</label>
+ ${seletorBanco(f.bancoId||'',`definirBancoFonte('${f.id}',this.value)`)}`).join('')}`
+ :'<p class="pequeno" style="margin-top:8px">Cadastra um banco aí em cima pra marcar onde está cada dinheiro.</p>'}
+ <div class="pequeno" style="margin-top:8px">Poupança intocável: <b>${dinheiro(totalGuardado())}</b>${nomeBanco(config().bancoPoupanca)?' no banco <b>'+esc(nomeBanco(config().bancoPoupanca))+'</b>':''}${guardadoExtra()>0?' (veio da renda extra: '+dinheiro(guardadoExtra())+')':''}</div>
  </div>`}
 
 function abrirLancamento(kind,fontePre){const listaFontes=fontes();
@@ -439,6 +460,7 @@ function telaFontes(){const lista=fontes();
   <div class="pequeno">Fonte de renda ${i+1} · RENDA EXTRA</div>
   <h2 style="margin:2px 0">${esc(f.nome)}</h2>
   <div class="saldo azul">${dinheiro(saldoFonte(f))}</div>
+  ${nomeBanco(f.bancoId)?`<div class="pequeno">🏦 está no banco: <b>${esc(nomeBanco(f.bancoId))}</b></div>`:''}
   <div class="linha" style="flex-wrap:wrap">
    <button class="btn verde mini" onclick="abrirLancamento('entrada','${f.id}')">+ Entrada nela</button>
    <button class="btn vermelho mini" onclick="abrirLancamento('saida','${f.id}')">− Gastar dela</button>
@@ -645,10 +667,10 @@ function telaMeta(){const cfg=config();const guardado=totalGuardado();
   <button class="ajuda" onclick="excluirRegistroConfirm('${p.id}','guardado')">🗑</button></div>`).join('')
   ||'<p class="pequeno">Nada guardado ainda. Guardar primeiro, gastar o resto 💪</p>'}
  </div>`}
-async function salvarConfig(){const dados={alvo:lerValor('mAlvo')||500000,
+async function salvarConfig(){const dados=Object.assign({},config(),{alvo:lerValor('mAlvo')||500000,
  guardarMes:lerValor('mMes'),salario:lerValor('mSalario'),
  diaGuardar:Math.min(31,Math.max(1,parseInt($('mDia').value)||5)),
- rendimento:lerValor('mRend')};
+ rendimento:lerValor('mRend')});
  await acao(async()=>{const c=porTipo('config')[0];
   if(c)await atualizarRegistro(c.id,dados);else await criarRegistro('config',dados)})}
 
@@ -720,14 +742,19 @@ async function salvarPerfil(){const nome=($('perNome').value||'').trim();
   guardarSessao();await carregarTudo();fecharFolha()})}
 
 function render(){aplicarTema();
- if(!usuario||!conta){$('raiz').innerHTML=telaAuthHTML();return}
+ if(usuario&&!conta){$('raiz').innerHTML=`<main><div class="card" style="margin-top:40px;text-align:center">
+  <div class="logo">Margem<b>.</b></div>
+  <p>Tu continua logado. ${erroAuth?esc(erroAuth):'Reconectando…'}</p>
+  <button class="btn" style="width:100%" onclick="location.reload()">Tentar de novo</button>
+  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="sair()">Sair</button>
+  </div></main>`;return}
+ if(!usuario){$('raiz').innerHTML=telaAuthHTML();return}
  const telas={inicio:telaInicio,fontes:telaFontes,planejar:telaPlanejar,
   estatisticas:telaEstatisticas,meta:telaMeta,codigos:telaCodigos,config:telaConfig};
  $('raiz').innerHTML=cabecalho()+'<main>'+(telas[aba]||telaInicio)()+'</main>'+navHTML()}
 (async function iniciar(){render();
- if(usuario&&token){try{await carregarTudo()}catch(e){
-   if(e.status===401||/jwt|token/i.test(e.message||''))limparSessao();
-   else erroAuth='Sem conexão com o banco agora. Tenta de novo em instantes.'}
+ if(usuario&&token){try{await carregarTudo();erroAuth=''}catch(e){
+   erroAuth='Sem conexão com o banco agora. Teu login continua salvo, tenta de novo em instantes.'}
   render()}
  if('serviceWorker' in navigator){try{await navigator.serviceWorker.register('sw.js')}catch(e){}}})();
 </script>
