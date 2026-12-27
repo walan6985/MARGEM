@@ -110,7 +110,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v4';
+const VERSAO='margem-v5';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -176,6 +176,11 @@ const transacoes=()=>porTipo('transacao').map(r=>Object.assign({id:r.id,quem:r.c
 const fontes=()=>porTipo('fonte').map(r=>Object.assign({id:r.id},r.dados));
 const bancos=()=>porTipo('banco').map(r=>Object.assign({id:r.id},r.dados));
 const nomeBanco=id=>{const b=bancos().find(x=>x.id===id);return b?b.nome:''};
+function saldoBanco(b){let s=0;const cfg=config();
+ if(cfg.bancoSaldo===b.id)s+=saldoPrincipal();
+ if(cfg.bancoPoupanca===b.id)s+=totalGuardado();
+ fontes().forEach(f=>{if(f.bancoId===b.id)s+=saldoFonte(f)});
+ return s}
 function seletorBanco(atual,onchange){return `<select onchange="${onchange}">
  <option value="">— escolher banco —</option>
  ${bancos().map(b=>`<option value="${b.id}" ${b.id===atual?'selected':''}>${esc(b.nome)}</option>`).join('')}
@@ -255,7 +260,7 @@ const AJUDAS={
  estatisticas:'Gráficos separados: gastos diários, gastos fixos, entradas diárias e entradas fixas, por setor.',
  meta:'Guardar primeiro: separa o valor no intocável escolhendo de onde sai. Nada desconta sozinho.',
  codigos:'Cada pessoa tem sua conta e seu código. Quem conectar o código da outra entra na mesma conta: os dois veem tudo, e cada lançamento mostra o nome de quem fez.',
- bancos:'Primeiro cadastra teus bancos com + Novo banco. Depois, em Onde está cada dinheiro, escolhe em qual banco está o saldo principal, a poupança e cada fonte extra. É só acompanhamento: não muda nenhum saldo sozinho.',
+ bancos:'Primeiro cadastra teus bancos com + Novo banco. Depois, em Onde está cada dinheiro, escolhe em qual banco está o saldo principal, a poupança e cada fonte extra. O valor de cada banco atualiza sozinho: entrou ou saiu dinheiro daquilo que tá nele, o banco acompanha.',
  login:'Cria teu acesso com nome, e-mail e senha que tu escolher. Depois, na aba Códigos, conecta com a outra pessoa pra virar uma conta só.'};
 function ajuda(chave){return `<button class="ajuda" onclick="abrirAjuda('${chave}')" aria-label="Explicação">?</button>`}
 function abrirAjuda(chave){abrirFolha(`<h2>Como funciona</h2><p>${esc(AJUDAS[chave]||'').replace(/\n/g,'<br>')}</p>
@@ -365,7 +370,7 @@ function telaInicio(){const lista=numeradas(mesSel);
  </div>
  <div class="card"><h2>🏦 Bancos ${ajuda('bancos')}</h2>
  ${bancos().map(b=>`<div class="mov"><div style="flex:1"><b>${esc(b.nome)}</b></div>
-  <span class="valor">${dinheiro(b.saldo)}</span>
+  <span class="valor">${dinheiro(saldoBanco(b))}</span>
   <button class="ajuda" onclick="editarBanco('${b.id}')">✏️</button>
   <button class="ajuda" onclick="excluirRegistroConfirm('${b.id}','banco')">🗑</button></div>`).join('')||'<p class="pequeno">Nenhum banco anotado.</p>'}
  <button class="btn fantasma mini" onclick="editarBanco()">+ Novo banco</button>
@@ -445,10 +450,10 @@ function excluirRegistroConfirm(id,rotulo){abrirFolha(`<h2>Excluir ${esc(rotulo)
 function editarBanco(id){const b=id?bancos().find(x=>x.id===id):null;
  abrirFolha(`<h2>${b?'Editar':'Novo'} banco</h2>
  <label>Nome do banco</label><input id="bNome" value="${b?esc(b.nome):''}" placeholder="Ex.: Nubank">
- <label>Saldo nele (R$)</label><input id="bSaldo" inputmode="decimal" value="${b?String(b.saldo).replace('.',','):''}">
+ <p class="pequeno">O valor dele atualiza sozinho com as entradas e saídas do dinheiro que tu marcar nele, em "Onde está cada dinheiro".</p>
  <button class="btn" style="width:100%" onclick="salvarBanco('${id||''}')">Salvar</button>
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
-async function salvarBanco(id){const nome=($('bNome').value||'').trim();const saldo=lerValor('bSaldo');
+async function salvarBanco(id){const nome=($('bNome').value||'').trim();const saldo=0;
  if(!nome){aviso('Coloca o nome do banco.');return}
  await acao(async()=>{if(id)await atualizarRegistro(id,{nome,saldo});
   else await criarRegistro('banco',{nome,saldo});fecharFolha()})}
