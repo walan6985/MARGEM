@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v15';
+const VERSAO='margem-v16';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -163,11 +163,13 @@ function tentarFrase(texto){const t=norm(texto);
  else{msgVoz='Não reconheci. Toca em Entrar e tenta de novo.';render()}}
 function ouvirVoz(){ouvindoVoz=true;somToque();render();const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){ouvindoVoz=false;msgVoz='Este navegador não ouve voz. Usa o Chrome no celular.';render();return}
- const rec=new SR();rec.lang='pt-BR';rec.interimResults=false;rec.maxAlternatives=3;
+ const rec=new SR();rec.lang='pt-BR';rec.interimResults=true;rec.maxAlternatives=3;let jaEntrou=false;
  msgVoz='🎙️ Ouvindo…';render();
- rec.onresult=e=>{const alts=[...e.results[0]].map(a=>a.transcript);
+ rec.onresult=e=>{if(jaEntrou)return;
+  const alts=[];for(const r of e.results)for(const a of r)alts.push(a.transcript);
   const certa=alts.find(a=>VARIANTES_VOZ.some(v=>norm(a).includes(v)));
-  tentarFrase(certa||alts[0]||'')};
+  if(certa){jaEntrou=true;try{rec.abort()}catch(x){}tentarFrase(certa);return}
+  if(e.results[e.results.length-1].isFinal)tentarFrase(alts[0]||'')};
  rec.onerror=e=>{ouvindoVoz=false;msgVoz='Não consegui ouvir. Permite o microfone e toca em Entrar de novo.';render()};
  try{rec.start()}catch(e){ouvindoVoz=false;msgVoz='Não consegui abrir o microfone. Toca em Entrar de novo.';render()}}
 function telaBloqueioVoz(){return `<main><div style="margin-top:70px;text-align:center;padding:20px">
