@@ -117,7 +117,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v11';
+const VERSAO='margem-v12';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -142,7 +142,7 @@ let telaAuth='entrar',msgAuth='',erroAuth='',carregando=false;
 let filtroPessoa='Todos',instalarEvento=null,mostrarBancosMarcados=false;
 let vozAtiva=localStorage.getItem('margem-voz-ativa')!=='0';
 let desbloqueado=!vozAtiva,msgVoz='';
-const FRASE_VOZ='money';const VARIANTES_VOZ=['money','manei','mane','mani','money money'];
+const FRASE_VOZ='bb';const VARIANTES_VOZ=['bb','bebe','be be','bebê'];
 let vozOk=false;
 function tentarFrase(texto){const t=norm(texto);
  if(VARIANTES_VOZ.some(v=>t.includes(v))){vozOk=true;msgVoz='';render();
