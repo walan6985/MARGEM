@@ -109,6 +109,8 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
   border:3px solid rgba(34,197,94,.75);animation:ondaVoz 1.8s ease-out infinite;pointer-events:none}
  .entrar-voz::after{animation-delay:.9s}
  @keyframes ondaVoz{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.85);opacity:0}}
+ .entrar-voz.cinza{background:#6b7280;box-shadow:0 10px 30px rgba(107,114,128,.45)}
+ .entrar-voz.cinza::before,.entrar-voz.cinza::after{border-color:rgba(156,163,175,.8)}
 </style>
 </head>
 <body>
@@ -117,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v12';
+const VERSAO='margem-v13';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -143,24 +145,36 @@ let filtroPessoa='Todos',instalarEvento=null,mostrarBancosMarcados=false;
 let vozAtiva=localStorage.getItem('margem-voz-ativa')!=='0';
 let desbloqueado=!vozAtiva,msgVoz='';
 const FRASE_VOZ='bb';const VARIANTES_VOZ=['bb','bebe','be be','bebê'];
-let vozOk=false;
+let vozOk=false,ouvindoVoz=false;
+function somRock(){try{const AC=window.AudioContext||window.webkitAudioContext;const ctx=new AC();
+ const notas=[82.4,82.4,98,82.4,110,98];notas.forEach((f,i)=>{const t=ctx.currentTime+i*.11;
+  [f,f*1.5].forEach(fr=>{const o=ctx.createOscillator(),g=ctx.createGain(),d=ctx.createWaveShaper();
+   o.type='sawtooth';o.frequency.value=fr;d.curve=new Float32Array([-1,-.6,0,.6,1]);
+   g.gain.setValueAtTime(.16,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);
+   o.connect(d);d.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.17)})})}catch(e){}}
+function somAcerto(){try{const AC=window.AudioContext||window.webkitAudioContext;const ctx=new AC();
+ [659.25,987.77].forEach((f,i)=>{const t=ctx.currentTime+i*.14;const o=ctx.createOscillator(),g=ctx.createGain();
+  o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.25,t);
+  g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g);g.connect(ctx.destination);
+  o.start(t);o.stop(t+.36)})}catch(e){}}
 function tentarFrase(texto){const t=norm(texto);
- if(VARIANTES_VOZ.some(v=>t.includes(v))){vozOk=true;msgVoz='';render();
+ ouvindoVoz=false;
+ if(VARIANTES_VOZ.some(v=>t.includes(v))){vozOk=true;msgVoz='';somAcerto();render();
   setTimeout(()=>{desbloqueado=true;vozOk=false;render()},800)}
  else{msgVoz='Não reconheci. Toca em Entrar e tenta de novo.';render()}}
-function ouvirVoz(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){msgVoz='Este navegador não ouve voz. Usa o Chrome no celular.';render();return}
+function ouvirVoz(){ouvindoVoz=true;somRock();render();const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){ouvindoVoz=false;msgVoz='Este navegador não ouve voz. Usa o Chrome no celular.';render();return}
  const rec=new SR();rec.lang='pt-BR';rec.interimResults=false;rec.maxAlternatives=3;
  msgVoz='🎙️ Ouvindo…';render();
  rec.onresult=e=>{const alts=[...e.results[0]].map(a=>a.transcript);
   const certa=alts.find(a=>VARIANTES_VOZ.some(v=>norm(a).includes(v)));
   tentarFrase(certa||alts[0]||'')};
- rec.onerror=e=>{msgVoz='Não consegui ouvir. Permite o microfone e toca em Entrar de novo.';render()};
- try{rec.start()}catch(e){msgVoz='Não consegui abrir o microfone. Toca em Entrar de novo.';render()}}
+ rec.onerror=e=>{ouvindoVoz=false;msgVoz='Não consegui ouvir. Permite o microfone e toca em Entrar de novo.';render()};
+ try{rec.start()}catch(e){ouvindoVoz=false;msgVoz='Não consegui abrir o microfone. Toca em Entrar de novo.';render()}}
 function telaBloqueioVoz(){return `<main><div style="margin-top:70px;text-align:center;padding:20px">
  <div class="logo" style="font-size:34px">Margem<b>.</b></div>
  <p style="font-size:54px;margin:18px 0 0">${vozOk?'✔️':'🔒'}</p>
- <button class="entrar-voz" onclick="ouvirVoz()">Entrar</button>
+ <button class="entrar-voz ${ouvindoVoz?'cinza':''}" onclick="ouvirVoz()">Entrar</button>
  ${msgVoz?`<p class="pequeno" style="margin-top:34px">${esc(msgVoz)}</p>`:''}
  </div></main>`}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalarEvento=e;render()});
