@@ -102,6 +102,13 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 .auth .logo{font-size:38px;text-align:center}
 .auth .sub{text-align:center;color:var(--muted);margin:4px 0 18px}
 .oculto{display:none!important}
+ .entrar-voz{position:relative;width:150px;height:150px;border-radius:50%;border:0;cursor:pointer;
+  background:#16a34a;color:#fff;font-size:24px;font-weight:800;margin:26px auto 8px;display:block;
+  box-shadow:0 10px 30px rgba(22,163,74,.45)}
+ .entrar-voz::before,.entrar-voz::after{content:'';position:absolute;inset:0;border-radius:50%;
+  border:3px solid rgba(34,197,94,.75);animation:ondaVoz 1.8s ease-out infinite;pointer-events:none}
+ .entrar-voz::after{animation-delay:.9s}
+ @keyframes ondaVoz{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.85);opacity:0}}
 </style>
 </head>
 <body>
@@ -110,7 +117,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v10';
+const VERSAO='margem-v11';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -150,11 +157,11 @@ function ouvirVoz(){const SR=window.SpeechRecognition||window.webkitSpeechRecogn
   tentarFrase(certa||alts[0]||'')};
  rec.onerror=e=>{msgVoz='Não consegui ouvir. Permite o microfone e toca em Entrar de novo.';render()};
  try{rec.start()}catch(e){msgVoz='Não consegui abrir o microfone. Toca em Entrar de novo.';render()}}
-function telaBloqueioVoz(){return `<main><div class="card" style="margin-top:60px;text-align:center">
- <div class="logo">Margem<b>.</b></div>
- <p style="font-size:54px;margin:16px 0">${vozOk?'✔️':'🔒'}</p>
- ${msgVoz?`<p class="pequeno">${esc(msgVoz)}</p>`:''}
- <button class="btn ouro" style="width:100%;padding:18px;font-size:20px" onclick="ouvirVoz()">Entrar</button>
+function telaBloqueioVoz(){return `<main><div style="margin-top:70px;text-align:center;padding:20px">
+ <div class="logo" style="font-size:34px">Margem<b>.</b></div>
+ <p style="font-size:54px;margin:18px 0 0">${vozOk?'✔️':'🔒'}</p>
+ <button class="entrar-voz" onclick="ouvirVoz()">Entrar</button>
+ ${msgVoz?`<p class="pequeno" style="margin-top:34px">${esc(msgVoz)}</p>`:''}
  </div></main>`}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalarEvento=e;render()});
 function aplicarTema(){document.body.classList.toggle('claro',tema==='claro');
@@ -777,14 +784,15 @@ async function salvarPerfil(){const nome=($('perNome').value||'').trim();
   guardarSessao();await carregarTudo();fecharFolha()})}
 
 function render(){aplicarTema();
- if(usuario&&!conta){$('raiz').innerHTML=`<main><div class="card" style="margin-top:40px;text-align:center">
+ if(usuario&&vozAtiva&&!desbloqueado){$('raiz').innerHTML=telaBloqueioVoz();return}
+ if(usuario&&!conta){$('raiz').innerHTML=erroAuth?`<main><div class="card" style="margin-top:40px;text-align:center">
   <div class="logo">Margem<b>.</b></div>
-  <p>Tu continua logado. ${erroAuth?esc(erroAuth):'Reconectando…'}</p>
+  <p>${esc(erroAuth)}</p>
   <button class="btn" style="width:100%" onclick="location.reload()">Tentar de novo</button>
   <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="sair()">Sair</button>
-  </div></main>`;return}
+  </div></main>`
+  :`<main><div style="margin-top:90px;text-align:center"><div class="logo" style="font-size:34px">Margem<b>.</b></div></div></main>`;return}
  if(!usuario){$('raiz').innerHTML=telaAuthHTML();return}
- if(vozAtiva&&!desbloqueado){$('raiz').innerHTML=telaBloqueioVoz();return}
  const telas={inicio:telaInicio,bancos:telaBancos,fontes:telaFontes,planejar:telaPlanejar,
   estatisticas:telaEstatisticas,meta:telaMeta,codigos:telaCodigos,config:telaConfig};
  $('raiz').innerHTML=cabecalho()+'<main>'+(telas[aba]||telaInicio)()+'</main>'+navHTML()}
