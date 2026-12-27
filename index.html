@@ -110,7 +110,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v5';
+const VERSAO='margem-v6';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -132,7 +132,7 @@ let tema=localStorage.getItem('margem-tema')||'escuro';
 let corLetra=localStorage.getItem('margem-cor-letra')||'';
 let corBotao=localStorage.getItem('margem-cor-botao')||'';
 let telaAuth='entrar',msgAuth='',erroAuth='',carregando=false;
-let filtroPessoa='Todos',instalarEvento=null;
+let filtroPessoa='Todos',instalarEvento=null,mostrarBancosMarcados=false;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalarEvento=e;render()});
 function aplicarTema(){document.body.classList.toggle('claro',tema==='claro');
  if(corLetra)document.documentElement.style.setProperty('--text',corLetra);
@@ -375,12 +375,15 @@ function telaInicio(){const lista=numeradas(mesSel);
   <button class="ajuda" onclick="excluirRegistroConfirm('${b.id}','banco')">🗑</button></div>`).join('')||'<p class="pequeno">Nenhum banco anotado.</p>'}
  <button class="btn fantasma mini" onclick="editarBanco()">+ Novo banco</button>
  ${bancos().length?`<h2 style="margin-top:16px">Onde está cada dinheiro</h2>
- <label>Saldo principal</label>
- ${seletorBanco(config().bancoSaldo,"definirBancoDinheiro('bancoSaldo',this.value)")}
- <label>Poupança intocável</label>
- ${seletorBanco(config().bancoPoupanca,"definirBancoDinheiro('bancoPoupanca',this.value)")}
- ${fontes().map(f=>`<label>${esc(f.nome)}</label>
- ${seletorBanco(f.bancoId||'',`definirBancoFonte('${f.id}',this.value)`)}`).join('')}`
+ ${(!config().bancoSaldo||mostrarBancosMarcados)?`<label>Saldo principal</label>
+ ${seletorBanco(config().bancoSaldo,"definirBancoDinheiro('bancoSaldo',this.value)")}`:''}
+ ${(!config().bancoPoupanca||mostrarBancosMarcados)?`<label>Poupança intocável</label>
+ ${seletorBanco(config().bancoPoupanca,"definirBancoDinheiro('bancoPoupanca',this.value)")}`:''}
+ ${fontes().filter(f=>!f.bancoId||mostrarBancosMarcados).map(f=>`<label>${esc(f.nome)}</label>
+ ${seletorBanco(f.bancoId||'',`definirBancoFonte('${f.id}',this.value)`)}`).join('')}
+ ${(config().bancoSaldo&&config().bancoPoupanca&&fontes().every(f=>f.bancoId)&&!mostrarBancosMarcados)
+   ?'<p class="pequeno">✅ Todo dinheiro já tem banco marcado.</p>':''}
+ <button class="btn fantasma mini" style="margin-top:8px" onclick="mostrarBancosMarcados=!mostrarBancosMarcados;render()">${mostrarBancosMarcados?'Esconder os já marcados':'Trocar banco de algum dinheiro'}</button>`
  :'<p class="pequeno" style="margin-top:8px">Cadastra um banco aí em cima pra marcar onde está cada dinheiro.</p>'}
  <div class="pequeno" style="margin-top:8px">Poupança intocável: <b>${dinheiro(totalGuardado())}</b>${nomeBanco(config().bancoPoupanca)?' no banco <b>'+esc(nomeBanco(config().bancoPoupanca))+'</b>':''}${guardadoExtra()>0?' (veio da renda extra: '+dinheiro(guardadoExtra())+')':''}</div>
  </div>`}
