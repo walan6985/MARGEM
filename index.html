@@ -103,14 +103,14 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 .auth .sub{text-align:center;color:var(--muted);margin:4px 0 18px}
 .oculto{display:none!important}
  .entrar-voz{position:relative;width:150px;height:150px;border-radius:50%;border:0;cursor:pointer;
-  background:#16a34a;color:#fff;font-size:24px;font-weight:800;margin:26px auto 8px;display:block;
-  box-shadow:0 10px 30px rgba(22,163,74,.45)}
+  background:#14532d;color:#d1fae5;font-size:24px;font-weight:800;margin:26px auto 8px;display:block;
+  box-shadow:0 10px 30px rgba(20,83,45,.45)}
  .entrar-voz::before,.entrar-voz::after{content:'';position:absolute;inset:0;border-radius:50%;
-  border:3px solid rgba(34,197,94,.75);animation:ondaVoz 1.8s ease-out infinite;pointer-events:none}
+  border:3px solid rgba(34,197,94,.35);animation:ondaVoz 1.8s ease-out infinite;pointer-events:none}
  .entrar-voz::after{animation-delay:.9s}
  @keyframes ondaVoz{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.85);opacity:0}}
- .entrar-voz.cinza{background:#6b7280;box-shadow:0 10px 30px rgba(107,114,128,.45)}
- .entrar-voz.cinza::before,.entrar-voz.cinza::after{border-color:rgba(156,163,175,.8)}
+ .entrar-voz.aceso{background:#22c55e;color:#fff;box-shadow:0 0 45px rgba(34,197,94,.9)}
+ .entrar-voz.aceso::before,.entrar-voz.aceso::after{border-color:rgba(34,197,94,.9)}
 </style>
 </head>
 <body>
@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v14';
+const VERSAO='margem-v15';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -173,7 +173,7 @@ function ouvirVoz(){ouvindoVoz=true;somToque();render();const SR=window.SpeechRe
 function telaBloqueioVoz(){return `<main><div style="margin-top:70px;text-align:center;padding:20px">
  <div class="logo" style="font-size:34px">Margem<b>.</b></div>
  <p style="font-size:54px;margin:18px 0 0">${vozOk?'✔️':'🔒'}</p>
- <button class="entrar-voz ${ouvindoVoz?'cinza':''}" onclick="ouvirVoz()">Entrar</button>
+ <button class="entrar-voz ${(ouvindoVoz||vozOk)?'aceso':''}" onclick="ouvirVoz()">Entrar</button>
  ${msgVoz?`<p class="pequeno" style="margin-top:34px">${esc(msgVoz)}</p>`:''}
  </div></main>`}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalarEvento=e;render()});
