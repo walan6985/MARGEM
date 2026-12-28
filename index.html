@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v19';
+const VERSAO='margem-v20';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -372,14 +372,22 @@ function seletorMes(){return `<div class="linha" style="margin:6px 0">
  <button class="btn fantasma mini" onclick="mesSel=somaMes(mesSel,1);render()">▶</button></div>`}
 function linhaMov(t){const sinal=t.kind==='entrada'?'+':'−';
  const fonte=t.fonteId?fontes().find(f=>f.id===t.fonteId):null;
- return `<div class="mov"><span class="selo ${t.tipoSelo}">${t.selo}</span>
- <div style="flex:1;min-width:0"><b>${esc(t.setor||'Sem setor')}</b>
+ return `<div class="mov" onclick="detalhesMov('${t.id}')" style="cursor:pointer"><span class="selo ${t.tipoSelo}">${t.selo}</span>
+ <div style="flex:1;min-width:0"><b>${esc(t.setor||'Sem setor')}</b>${t.fixo?' <span class="pequeno">FIXO</span>':''}
  <div class="pequeno">${dataBR(t.data)}${fonte?' · saiu da fonte '+esc(fonte.nome):''}
  ${t.quem?' · <span class="nomezinho">'+esc(primeiroNome(t.quem))+'</span>':''}</div></div>
- ${t.fixo?`<button class="chip" style="padding:4px 9px;font-size:12px" onclick="desmarcarFixo('${t.id}')">FIXO ✓</button>`
-        :`<button class="chip" style="padding:4px 9px;font-size:12px" onclick="fixarMov('${t.id}')">Fixar</button>`}
  <span class="valor ${t.kind==='entrada'?'pos':'neg'}">${sinal} ${dinheiro(t.valor)}</span>
- <button class="ajuda" onclick="excluirMov('${t.id}')" aria-label="Excluir">🗑</button></div>`}
+ <button class="ajuda" onclick="event.stopPropagation();excluirMov('${t.id}')" aria-label="Excluir">🗑</button></div>`}
+function detalhesMov(id){const t=transacoes().find(x=>x.id===id);if(!t)return;
+ const fonte=t.fonteId?fontes().find(f=>f.id===t.fonteId):null;
+ abrirFolha(`<h2>${esc(t.setor||'Sem setor')}</h2>
+ <p><b>${t.kind==='entrada'?'Entrada':'Saída'}:</b> ${brl(t.valor)}</p>
+ <p><b>Data:</b> ${dataBR(t.data)}</p>
+ ${t.descricao||t.observacao?`<p><b>Observação:</b> ${esc(t.descricao||t.observacao)}</p>`:'<p class="pequeno">Sem observação.</p>'}
+ ${fonte?`<p><b>Fonte:</b> ${esc(fonte.nome)}</p>`:''}
+ ${t.quem?`<p><b>Lançado por:</b> ${esc(t.quem)}</p>`:''}
+ <p><b>Tipo:</b> ${t.fixo?'Fixo (repete todo mês)':'Diário'}</p>
+ <button class="btn fantasma" style="width:100%" onclick="fecharFolha()">Fechar</button>`)}
 
 function telaInicio(){const lista=numeradas(mesSel);
  const cont={E:0,G:0,F:0,EF:0};lista.forEach(t=>cont[t.tipoSelo]++);
@@ -444,6 +452,7 @@ function abrirLancamento(kind,fontePre){const listaFontes=fontes();
  <input id="lSetor" placeholder="Ex.: Almeida" list="setoresList">
  <datalist id="setoresList">${setores().map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
  <div class="chips">${setores().slice(0,10).map(s=>`<button class="chip" onclick="document.getElementById('lSetor').value='${esc(s).replace(/'/g,"\\'")}'">${esc(s)}</button>`).join('')}</div>
+ <label>Observação (opcional)</label><input id="lDescricao" placeholder="Ex.: lanche com a Bruna na lagoa">
  <label>Data</label><input id="lData" type="date" value="${hoje()}">
  ${kind==='saida'?`<label>Foi gasto qual dinheiro?</label>
   <select id="lFonte"><option value="">Saldo principal</option>
@@ -459,6 +468,7 @@ function abrirLancamento(kind,fontePre){const listaFontes=fontes();
 const lerValor=id=>{const v=parseFloat(String($(id).value||'').replace(/\./g,'').replace(',','.'));return isNaN(v)?0:v};
 async function salvarLancamento(kind){const valor=lerValor('lValor');
  const setor=($('lSetor').value||'').trim();const data=$('lData').value||hoje();
+ const descricao=($('lDescricao')?.value||'').trim();
  const fonteEl=$('lFonte');const fonteId=fonteEl&&fonteEl.value?fonteEl.value:null;
  let fixo=$('lFixo').checked;
  if(kind==='saida'&&fonteId)fixo=false;
@@ -466,19 +476,19 @@ async function salvarLancamento(kind){const valor=lerValor('lValor');
  await acao(async()=>{let recorrenteId=null;
   if(fixo){const rec=await criarRegistro('recorrente',{kind,valor,setor,
    dia:+data.slice(8,10),ativo:true});recorrenteId=rec.id}
-  await criarRegistro('transacao',{kind,valor,setor,data,fixo,fonteId,
+  await criarRegistro('transacao',{kind,valor,setor,data,fixo,fonteId,descricao,
    recorrenteId,mesRef:mesDe(data)});
   fecharFolha()})}
 async function fixarMov(id){const t=transacoes().find(x=>x.id===id);if(!t)return;
  if(t.kind==='saida'&&t.fonteId){aviso('Gasto de fonte é sempre diário, não vira fixo.');return}
  await acao(async()=>{const rec=await criarRegistro('recorrente',{kind:t.kind,valor:t.valor,
   setor:t.setor,dia:+t.data.slice(8,10),ativo:true});
-  await atualizarRegistro(id,{kind:t.kind,valor:t.valor,setor:t.setor,data:t.data,fixo:true,
+  await atualizarRegistro(id,{kind:t.kind,valor:t.valor,setor:t.setor,data:t.data,descricao:t.descricao||'',fixo:true,
    fonteId:t.fonteId||null,recorrenteId:rec.id,mesRef:mesDe(t.data)})})}
 async function desmarcarFixo(id){const t=transacoes().find(x=>x.id===id);if(!t)return;
  await acao(async()=>{if(t.recorrenteId){const rec=porTipo('recorrente').find(r=>r.id===t.recorrenteId);
    if(rec)await atualizarRegistro(rec.id,Object.assign({},rec.dados,{ativo:false}))}
-  await atualizarRegistro(id,{kind:t.kind,valor:t.valor,setor:t.setor,data:t.data,fixo:false,
+  await atualizarRegistro(id,{kind:t.kind,valor:t.valor,setor:t.setor,data:t.data,descricao:t.descricao||'',fixo:false,
    fonteId:t.fonteId||null,recorrenteId:null,mesRef:mesDe(t.data)})})}
 function excluirMov(id){const t=transacoes().find(x=>x.id===id);if(!t)return;
  if(t.recorrenteId){abrirFolha(`<h2>Excluir ${esc(t.setor)}</h2>
