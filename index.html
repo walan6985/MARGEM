@@ -69,7 +69,7 @@ body.claro .selo.F,body.claro .selo.EF{color:#475569}
 .valor{font-weight:800;white-space:nowrap}
 .pos{color:#4ade80}.neg{color:#f87171}.azul{color:var(--azul)}
 body.claro .pos{color:#15803d}body.claro .neg{color:#b91c1c}
-.nomezinho{font-size:12px;color:var(--ouro);font-weight:700}
+.nomezinho{font-size:12px;color:var(--ouro);font-weight:700}.nomezinho.rosa{color:#f472b6}
 .placar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
 .placar div{background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:9px 2px}
 .placar b{font-size:19px;display:block}
@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v22';
+const VERSAO='margem-v23';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -142,7 +142,7 @@ let corLetra=localStorage.getItem('margem-cor-letra')||'';
 let corBotao=localStorage.getItem('margem-cor-botao')||'';
 let telaAuth='entrar',msgAuth='',erroAuth='',carregando=false;
 let filtroPessoa='Todos',filtroTipo='',instalarEvento=null,mostrarBancosMarcados=false;
-let vozAtiva=localStorage.getItem('margem-voz-ativa')!=='0';
+let vozAtiva=false;localStorage.setItem('margem-voz-ativa','0');
 const ultimoDesbloqueio=+localStorage.getItem('margem-ultimo-desbloqueio')||0;
 let desbloqueado=!vozAtiva||(Date.now()-ultimoDesbloqueio<10*60*1000),msgVoz='';
 function marcarDesbloqueio(){localStorage.setItem('margem-ultimo-desbloqueio',String(Date.now()))}
@@ -379,7 +379,7 @@ function linhaMov(t){const sinal=t.kind==='entrada'?'+':'−';
  return `<div class="mov" onclick="detalhesMov('${t.id}')" style="cursor:pointer"><span class="selo ${t.tipoSelo}">${t.selo}</span>
  <div style="flex:1;min-width:0"><b>${esc(t.setor||'Sem setor')}</b>${t.fixo?' <span class="pequeno">FIXO</span>':''}
  <div class="pequeno">${dataBR(t.data)}${fonte?' · saiu da fonte '+esc(fonte.nome):''}
- ${t.quem?' · <span class="nomezinho">'+esc(primeiroNome(t.quem))+'</span>':''}</div></div>
+ ${t.quem?' · <span class="nomezinho'+(/priscila|rosa/i.test(t.quem)?' rosa':'')+'">'+esc(primeiroNome(t.quem))+'</span>':''}</div></div>
  <span class="valor ${t.kind==='entrada'?'pos':'neg'}">${sinal} ${dinheiro(t.valor)}</span>
  <button class="ajuda" onclick="event.stopPropagation();excluirMov('${t.id}')" aria-label="Excluir">🗑</button></div>`}
 function detalhesMov(id){const t=transacoes().find(x=>x.id===id);if(!t)return;
@@ -803,9 +803,6 @@ function editarPerfil(){abrirFolha(`<h2>✏️ Editar perfil</h2>
  <label>Nome</label><input id="perNome" value="${esc(meuNome())}">
  <label>E-mail de login</label><input id="perEmail" type="email" value="${esc(usuario.email||'')}">
  <label>Senha atual (pra trocar o e-mail)</label><input id="perSenha" type="password">
- <label>Acesso com reconhecimento de voz ${ajuda('voz')}</label><div class="chips">
-  <button class="chip ${vozAtiva?'sel':''}" onclick="vozAtiva=true;localStorage.setItem('margem-voz-ativa','1');editarPerfil()">🎙️ Ligado</button>
-  <button class="chip ${!vozAtiva?'sel':''}" onclick="vozAtiva=false;desbloqueado=true;localStorage.setItem('margem-voz-ativa','0');editarPerfil()">Desligado</button></div>
  <button class="btn" style="width:100%" onclick="salvarPerfil()">Salvar</button>
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
 async function salvarPerfil(){const nome=($('perNome').value||'').trim();
