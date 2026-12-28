@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v20';
+const VERSAO='margem-v21';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -786,7 +786,15 @@ function telaConfig(){return `<div class="card"><h2>⚙️ Configurações</h2>
   ${['','#7c4dff','#16a34a','#0284c7','#db2777','#d99a16'].map(c=>`<button class="chip" onclick="corBotao='${c}';localStorage.setItem('margem-cor-botao',corBotao);aplicarTema();render()">${c?'●':'Padrão'}</button>`).join('')}</div>
  <button class="btn fantasma" style="width:100%" onclick="editarPerfil()">✏️ Editar perfil (nome e e-mail)</button>
  <button class="btn vermelho" style="width:100%;margin-top:10px" onclick="sair()">Sair</button>
+ <button class="btn fantasma" style="width:100%;margin-top:10px;color:#f87171" onclick="apagarMinhaConta()">🗑 Apagar minha conta e zerar do banco</button>
  <p class="pequeno" style="text-align:center;margin-top:12px">Margem · ${VERSAO}</p></div>`}
+function apagarMinhaConta(){abrirFolha(`<h2>Apagar minha conta?</h2>
+ <p>Isso apaga teu acesso e zera teu registro do banco. Se tu for a única pessoa da conta, apaga também todos os lançamentos dela. Não tem volta.</p>
+ <button class="btn vermelho" style="width:100%" onclick="confirmarApagarConta()">Apagar pra sempre</button>
+ <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
+async function confirmarApagarConta(){await acao(async()=>{
+ await rpc('margem_apagar_minha_conta',{});
+ fecharFolha();await sair();aviso('Conta apagada e zerada do banco.')})}
 function editarPerfil(){abrirFolha(`<h2>✏️ Editar perfil</h2>
  <label>Nome</label><input id="perNome" value="${esc(meuNome())}">
  <label>E-mail de login</label><input id="perEmail" type="email" value="${esc(usuario.email||'')}">
