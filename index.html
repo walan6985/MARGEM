@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v23';
+const VERSAO='margem-v24';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -225,7 +225,7 @@ const transacoes=()=>porTipo('transacao').map(r=>Object.assign({id:r.id,quem:r.c
 const fontes=()=>porTipo('fonte').map(r=>Object.assign({id:r.id},r.dados));
 const bancos=()=>porTipo('banco').map(r=>Object.assign({id:r.id},r.dados));
 const nomeBanco=id=>{const b=bancos().find(x=>x.id===id);return b?b.nome:''};
-function saldoBanco(b){let s=0;const cfg=config();
+function saldoBanco(b){let s=+b.saldo||0;const cfg=config();
  if(cfg.bancoSaldo===b.id)s+=saldoPrincipal();
  if(cfg.bancoPoupanca===b.id)s+=totalGuardado();
  fontes().forEach(f=>{if(f.bancoId===b.id)s+=saldoFonte(f)});
@@ -273,7 +273,7 @@ async function garantirFixosDoMes(){const mes=mesAtual();
 
 /* ---------- cálculos ---------- */
 function saldoPrincipal(){let s=0;
- for(const t of transacoes()){if(t.fonteId)continue;
+ for(const t of transacoes()){if(t.fonteId||t.origemPoupanca)continue;
   s+=t.kind==='entrada'?+t.valor:-t.valor}
  for(const p of poupancas())if(!p.fonteId)s-=+p.valor;
  return s}
@@ -283,7 +283,11 @@ function saldoFonte(f){let s=+f.saldoInicial||0;
  for(const p of poupancas())if(p.fonteId===f.id)s-=+p.valor;
  return s}
 const totalExtra=()=>fontes().reduce((s,f)=>s+saldoFonte(f),0);
-const totalGuardado=()=>poupancas().reduce((s,p)=>s+ +p.valor,0);
+const totalGuardado=()=>poupancas().reduce((s,p)=>s+ +p.valor,0)
+ +transacoes().filter(t=>t.origemPoupanca).reduce((s,t)=>s+(t.kind==='entrada'?+t.valor:-t.valor),0);
+const debitoPoupanca=()=>Math.max(0,transacoes().filter(t=>t.origemPoupanca&&t.kind==='saida'&&!t.devolucao)
+ .reduce((s,t)=>s+ +t.valor,0)-transacoes().filter(t=>t.origemPoupanca&&t.devolucao)
+ .reduce((s,t)=>s+ +t.valor,0));
 const guardadoExtra=()=>poupancas().filter(p=>p.fonteId).reduce((s,p)=>s+ +p.valor,0);
 function doMes(mes){return transacoes().filter(t=>mesDe(t.data)===mes)
  .sort((a,b)=>(a.data<b.data?-1:a.data>b.data?1:(a.criadoEm<b.criadoEm?-1:1)))}
@@ -304,9 +308,9 @@ function categoriasPlanejar(){const base=['Roupa','Remédio','Sapato','Material 
 /* ---------- telas ---------- */
 const AJUDAS={
  inicio:'Saldo principal é o dinheiro das entradas fixas/salário menos gastos e o que já foi guardado. Renda extra não entra aqui: ela fica só na aba Fontes.',
- fontes:'Fonte de renda extra: o saldo azul fica só aqui e na hora de poupar. Gastar dela entra como saída diária dela, sem mexer no saldo principal.',
+ fontes:'Fonte de renda extra: o saldo azul fica só aqui e na hora de poupar. Gastar dela entra como saída diária dela, sem mexer no saldo principal. Estabilizar o mês tira de uma fonte e cobre o saldo principal negativo.',
  planejar:'Aqui tu anota os gastos futuros e as compras planejadas de cada pessoa: roupa, remédio, sapato, material escolar...\nPrimeiro adiciona os integrantes com os nomes que tu quiser, no botão + Novo integrante.\nSimular não desconta nada nem entra como gasto: é só pra ver como fica o saldo.\nSó quando aprovar é que desconta na hora, da origem que tu escolher (saldo principal ou renda extra), e entra em Saídas com o nome de quem aprovou do lado.',
- estatisticas:'Gráficos separados: gastos diários, gastos fixos, entradas diárias e entradas fixas, por setor.',
+ estatisticas:'Hábitos e monitoramento dos teus lançamentos, mês a mês, e gráficos separados: gastos diários, gastos fixos, entradas diárias e entradas fixas, por setor.',
  meta:'Guardar primeiro: separa o valor no intocável escolhendo de onde sai. Nada desconta sozinho.',
  codigos:'Cada pessoa tem sua conta e seu código. Quem conectar o código da outra entra na mesma conta: os dois veem tudo, e cada lançamento mostra o nome de quem fez.',
  bancos:'Primeiro cadastra teus bancos com + Novo banco. Depois, em Onde está cada dinheiro, escolhe em qual banco está o saldo principal, a poupança e cada fonte extra. O valor de cada banco atualiza sozinho: entrou ou saiu dinheiro daquilo que tá nele, o banco acompanha.',
@@ -378,7 +382,7 @@ function linhaMov(t){const sinal=t.kind==='entrada'?'+':'−';
  const fonte=t.fonteId?fontes().find(f=>f.id===t.fonteId):null;
  return `<div class="mov" onclick="detalhesMov('${t.id}')" style="cursor:pointer"><span class="selo ${t.tipoSelo}">${t.selo}</span>
  <div style="flex:1;min-width:0"><b>${esc(t.setor||'Sem setor')}</b>${t.fixo?' <span class="pequeno">FIXO</span>':''}
- <div class="pequeno">${dataBR(t.data)}${fonte?' · saiu da fonte '+esc(fonte.nome):''}
+ <div class="pequeno">${dataBR(t.data)}${fonte?' · saiu da fonte '+esc(fonte.nome):''}${t.origemPoupanca?' · da poupança':''}
  ${t.quem?' · <span class="nomezinho'+(/priscila|rosa/i.test(t.quem)?' rosa':'')+'">'+esc(primeiroNome(t.quem))+'</span>':''}</div></div>
  <span class="valor ${t.kind==='entrada'?'pos':'neg'}">${sinal} ${dinheiro(t.valor)}</span>
  <button class="ajuda" onclick="event.stopPropagation();excluirMov('${t.id}')" aria-label="Excluir">🗑</button></div>`}
@@ -404,6 +408,8 @@ function telaInicio(){const lista=numeradas(mesSel);
  <div class="saldo">${dinheiro(saldoPrincipal())}</div>
  ${nomeBanco(config().bancoSaldo)?`<div class="pequeno">🏦 está no banco: <b>${esc(nomeBanco(config().bancoSaldo))}</b></div>`:''}
  <div class="pequeno">Guardado no intocável: <b>${dinheiro(totalGuardado())}</b> · falta ${dinheiro(Math.max(0,cfg.alvo-totalGuardado()))} pra meta</div>
+ ${debitoPoupanca()>0?`<div class="erro" style="margin:10px 0">⚠️ Débito com a poupança: <b>${olhoAberto?(debitoPoupanca()/cfg.alvo*100).toFixed(2).replace('.',',')+'%':'***%'} da meta</b> pra devolver
+  <button class="btn ouro mini" style="margin-left:8px" onclick="abrirDevolverPoupanca()">Devolver</button></div>`:''}
  <div class="grandes">
   <button class="grande entrada" onclick="abrirLancamento('entrada')">＋ ENTRADA</button>
   <button class="grande saida" onclick="abrirLancamento('saida')">－ SAÍDA</button>
@@ -421,7 +427,8 @@ function telaInicio(){const lista=numeradas(mesSel);
  ${fixos.length?`<div class="card"><details><summary style="font-size:19px;font-weight:800;cursor:pointer">🔁 Fixos de todo mês ▾</summary>
   ${fixos.map(r=>`<div class="mov"><span class="selo ${r.kind==='entrada'?'EF':'F'}">${r.kind==='entrada'?'EF':'F'}</span>
    <div style="flex:1"><b>${esc(r.setor)}</b><div class="pequeno">todo dia ${r.dia}</div></div>
-   <span class="valor ${r.kind==='entrada'?'pos':'neg'}">${dinheiro(r.valor)}</span></div>`).join('')}
+   <span class="valor ${r.kind==='entrada'?'pos':'neg'}">${dinheiro(r.valor)}</span>
+   <button class="ajuda" onclick="excluirRecorrente('${r.id}')" aria-label="Excluir fixo">🗑</button></div>`).join('')}
  </details></div>`:''}
  <div class="card"><h2>Movimentos de ${nomeMes(mesSel)}${filtroTipo?' · '+({E:'ganhos diários',G:'gastos diários',F:'fixos',EF:'entradas fixas'}[filtroTipo]):''}</h2>
  ${(()=>{const lf=filtroTipo?lista.filter(t=>t.tipoSelo===filtroTipo):lista;
@@ -430,20 +437,33 @@ function telaInicio(){const lista=numeradas(mesSel);
  ${filtroTipo?'<button class="btn fantasma mini" onclick="filtroTipo=\'\';render()">Mostrar tudo</button>':''}
  </div>
 `}
-function telaBancos(){return `<div class="card"><h2>🏦 Bancos ${ajuda('bancos')}</h2>
- ${bancos().map(b=>`<div class="mov"><div style="flex:1"><b>${esc(b.nome)}</b></div>
+function telaBancos(){const cfg=config();
+ const semBanco=[];
+ if(!nomeBanco(cfg.bancoSaldo))semBanco.push(['Saldo principal',saldoPrincipal(),"definirBancoDinheiro('bancoSaldo',this.value)",cfg.bancoSaldo]);
+ if(!nomeBanco(cfg.bancoPoupanca))semBanco.push(['Poupança intocável',totalGuardado(),"definirBancoDinheiro('bancoPoupanca',this.value)",cfg.bancoPoupanca]);
+ fontes().forEach(f=>{if(!nomeBanco(f.bancoId))semBanco.push([f.nome,saldoFonte(f),`definirBancoFonte('${f.id}',this.value)`,f.bancoId||''])});
+ return `<div class="card"><h2>🏦 Bancos ${ajuda('bancos')}</h2>
+ <p class="pequeno">Editável no ✏️ e atualiza sozinho conforme o dinheiro entra e sai.</p>
+ ${bancos().map(b=>`<div class="mov"><div style="flex:1"><b>${esc(b.nome)}</b>
+  ${+b.saldo?`<div class="pequeno">ajuste manual: ${dinheiro(b.saldo)}</div>`:''}</div>
   <span class="valor">${dinheiro(saldoBanco(b))}</span>
   <button class="ajuda" onclick="editarBanco('${b.id}')">✏️</button>
   <button class="ajuda" onclick="excluirRegistroConfirm('${b.id}','banco')">🗑</button></div>`).join('')||'<p class="pequeno">Nenhum banco anotado.</p>'}
  <button class="btn fantasma mini" onclick="editarBanco()">+ Novo banco</button>
+ ${!bancos().some(b=>norm(b.nome)==='picpay')?`<button class="btn fantasma mini" onclick="acao(async()=>{await criarRegistro('banco',{nome:'PicPay',saldo:0})})">+ PicPay</button>`:''}
  </div>
- <div class="card"><details>
+ ${semBanco.length?`<div class="card"><h2>⚠️ Dinheiro sem banco</h2>
+ <p class="pequeno">Esse dinheiro não está marcado em nenhum banco, por isso o banco aparece zerado. Escolhe onde ele está:</p>
+ ${semBanco.map(x=>`<label>${esc(x[0])} · ${dinheiro(x[1])}</label>${seletorBanco(x[3],x[2])}`).join('')}
+ ${!bancos().length?'<p class="pequeno">Cadastra um banco aí em cima primeiro.</p>':''}
+ </div>`:''}
+ <div class="card"><details ${semBanco.length?'':'open'}>
  <summary style="font-weight:700;cursor:pointer">Onde está cada dinheiro ▾</summary>
  ${bancos().length?`
  <label>Saldo principal</label>
- ${seletorBanco(config().bancoSaldo,"definirBancoDinheiro('bancoSaldo',this.value)")}
+ ${seletorBanco(cfg.bancoSaldo,"definirBancoDinheiro('bancoSaldo',this.value)")}
  <label>Poupança intocável</label>
- ${seletorBanco(config().bancoPoupanca,"definirBancoDinheiro('bancoPoupanca',this.value)")}
+ ${seletorBanco(cfg.bancoPoupanca,"definirBancoDinheiro('bancoPoupanca',this.value)")}
  ${fontes().map(f=>`<label>${esc(f.nome)}</label>
  ${seletorBanco(f.bancoId||'',`definirBancoFonte('${f.id}',this.value)`)}`).join('')}`
  :'<p class="pequeno">Cadastra um banco aí em cima pra marcar onde está cada dinheiro.</p>'}
@@ -461,6 +481,7 @@ function abrirLancamento(kind,fontePre){const listaFontes=fontes();
  ${kind==='saida'?`<label>Foi gasto qual dinheiro?</label>
   <select id="lFonte"><option value="">Saldo principal</option>
   ${listaFontes.map(f=>`<option value="${f.id}" ${f.id===fontePre?'selected':''}>Fonte: ${esc(f.nome)} (${brl(saldoFonte(f))})</option>`).join('')}
+  <option value="poupanca">Poupança intocável (${brl(totalGuardado())}) — fica pra devolver</option>
   </select>`:(fontePre?`<input type="hidden" id="lFonte" value="${fontePre}">`:'')}
  <label class="linha" style="gap:8px;font-size:15px;color:var(--text)">
  <input type="checkbox" id="lFixo" style="width:22px;height:22px;margin:0">
@@ -470,19 +491,42 @@ function abrirLancamento(kind,fontePre){const listaFontes=fontes();
   onclick="salvarLancamento('${kind}')">Salvar</button>
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
 const lerValor=id=>{const v=parseFloat(String($(id).value||'').replace(/\./g,'').replace(',','.'));return isNaN(v)?0:v};
+let pendenteLancamento=null;
 async function salvarLancamento(kind){const valor=lerValor('lValor');
  const setor=($('lSetor').value||'').trim();const data=$('lData').value||hoje();
  const descricao=($('lDescricao')?.value||'').trim();
- const fonteEl=$('lFonte');const fonteId=fonteEl&&fonteEl.value?fonteEl.value:null;
+ const fonteEl=$('lFonte');const escolha=fonteEl&&fonteEl.value?fonteEl.value:null;
+ const origemPoupanca=escolha==='poupanca';
+ const fonteId=origemPoupanca?null:escolha;
  let fixo=$('lFixo').checked;
- if(kind==='saida'&&fonteId)fixo=false;
+ if(kind==='saida'&&(fonteId||origemPoupanca))fixo=false;
  if(valor<=0||!setor){aviso('Coloca o valor e o setor.');return}
- await acao(async()=>{let recorrenteId=null;
-  if(fixo){const rec=await criarRegistro('recorrente',{kind,valor,setor,
-   dia:+data.slice(8,10),ativo:true});recorrenteId=rec.id}
-  await criarRegistro('transacao',{kind,valor,setor,data,fixo,fonteId,descricao,
-   recorrenteId,mesRef:mesDe(data)});
+ if(origemPoupanca&&valor>totalGuardado()){aviso('Valor maior que o guardado na poupança ('+brl(totalGuardado())+').');return}
+ const dados={kind,valor,setor,data,fixo,fonteId,origemPoupanca,descricao};
+ if(kind==='saida'&&!fonteId&&!origemPoupanca&&valor>saldoPrincipal()){
+  pendenteLancamento=dados;
+  abrirFolha(`<h2>⚠️ Você não tem mais dinheiro</h2>
+  <p>Na conta principal tem <b>${brl(saldoPrincipal())}</b> e o gasto é <b>${brl(valor)}</b>.</p>
+  <p>Recomendamos usar uma das fontes extras:</p>
+  ${fontes().map(f=>`<button class="btn" style="width:100%;margin-top:8px" onclick="confirmarPendente('${f.id}')">Usar ${esc(f.nome)} (${brl(saldoFonte(f))})</button>`).join('')}
+  <button class="btn ouro" style="width:100%;margin-top:8px" onclick="confirmarPendente('poupanca')">Usar poupança (${brl(totalGuardado())}) — fica pra devolver</button>
+  <button class="btn fantasma" style="width:100%;margin-top:8px" onclick="confirmarPendente('principal')">Usar conta principal mesmo assim</button>
+  <button class="btn fantasma" style="width:100%;margin-top:8px" onclick="fecharFolha()">Cancelar</button>`);
+  return}
+ await gravarLancamento(dados)}
+async function confirmarPendente(escolha){const d=Object.assign({},pendenteLancamento);
+ if(escolha==='poupanca'){d.origemPoupanca=true;d.fonteId=null;d.fixo=false;
+  if(d.valor>totalGuardado()){aviso('Valor maior que o guardado na poupança ('+brl(totalGuardado())+').');return}}
+ else if(escolha!=='principal'){d.fonteId=escolha;d.fixo=false}
+ pendenteLancamento=null;await gravarLancamento(d)}
+async function gravarLancamento(d){await acao(async()=>{let recorrenteId=null;
+  if(d.fixo){const rec=await criarRegistro('recorrente',{kind:d.kind,valor:d.valor,setor:d.setor,
+   dia:+d.data.slice(8,10),ativo:true});recorrenteId=rec.id}
+  await criarRegistro('transacao',{kind:d.kind,valor:d.valor,setor:d.setor,data:d.data,fixo:d.fixo,
+   fonteId:d.fonteId||null,origemPoupanca:!!d.origemPoupanca,descricao:d.descricao,
+   recorrenteId,mesRef:mesDe(d.data)});
   fecharFolha()})}
+
 async function fixarMov(id){const t=transacoes().find(x=>x.id===id);if(!t)return;
  if(t.kind==='saida'&&t.fonteId){aviso('Gasto de fonte é sempre diário, não vira fixo.');return}
  await acao(async()=>{const rec=await criarRegistro('recorrente',{kind:t.kind,valor:t.valor,
@@ -496,7 +540,7 @@ async function desmarcarFixo(id){const t=transacoes().find(x=>x.id===id);if(!t)r
    fonteId:t.fonteId||null,recorrenteId:null,mesRef:mesDe(t.data)})})}
 function excluirMov(id){const t=transacoes().find(x=>x.id===id);if(!t)return;
  if(t.recorrenteId){abrirFolha(`<h2>Excluir ${esc(t.setor)}</h2>
-  <p class="pequeno">Esse é fixo de todo mês. Quer excluir só neste mês ou parar de repetir?</p>
+  <p class="pequeno">Esse é fixo de todo mês. Apagando, o dinheiro volta pro saldo. Quer excluir só neste mês ou parar de repetir?</p>
   <button class="btn" style="width:100%" onclick="excluirFixoMes('${id}')">Só este mês</button>
   <button class="btn vermelho" style="width:100%;margin-top:9px" onclick="excluirFixoSempre('${id}')">Parar de repetir</button>
   <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`);return}
@@ -510,23 +554,37 @@ async function excluirFixoSempre(id){const t=transacoes().find(x=>x.id===id);
  await acao(async()=>{const rec=porTipo('recorrente').find(r=>r.id===t.recorrenteId);
   if(rec)await atualizarRegistro(rec.id,Object.assign({},rec.dados,{ativo:false}));
   await apagarRegistro(id);fecharFolha()})}
+function excluirRecorrente(id){const r=recorrentes().find(x=>x.id===id);if(!r)return;
+ abrirFolha(`<h2>Excluir fixo ${esc(r.setor)}?</h2>
+ <p>Para de repetir e apaga o lançamento deste mês. O dinheiro volta pro saldo.</p>
+ <button class="btn vermelho" style="width:100%" onclick="confirmarExcluirRecorrente('${id}')">Excluir fixo</button>
+ <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
+async function confirmarExcluirRecorrente(id){await acao(async()=>{
+ for(const t of transacoes().filter(t=>t.recorrenteId===id&&t.mesRef===mesAtual()))
+  await apagarRegistro(t.id);
+ await apagarRegistro(id);fecharFolha()})}
 function excluirRegistroConfirm(id,rotulo){abrirFolha(`<h2>Excluir ${esc(rotulo)}?</h2>
  <button class="btn vermelho" style="width:100%" onclick="acao(async()=>{await apagarRegistro('${id}');fecharFolha()})">Excluir</button>
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
 function editarBanco(id){const b=id?bancos().find(x=>x.id===id):null;
  abrirFolha(`<h2>${b?'Editar':'Novo'} banco</h2>
  <label>Nome do banco</label><input id="bNome" value="${b?esc(b.nome):''}" placeholder="Ex.: Nubank">
- <p class="pequeno">O valor dele atualiza sozinho com as entradas e saídas do dinheiro que tu marcar nele, em "Onde está cada dinheiro".</p>
+ <label>Ajuste manual (R$) — valor que já tinha nele, fora dos lançamentos</label>
+ <input id="bSaldo" inputmode="decimal" value="${b?String(b.saldo||0).replace('.',','):'0'}">
+ <p class="pequeno">O resto atualiza sozinho com as entradas e saídas do dinheiro que tu marcar nele, em "Onde está cada dinheiro".</p>
  <button class="btn" style="width:100%" onclick="salvarBanco('${id||''}')">Salvar</button>
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
-async function salvarBanco(id){const nome=($('bNome').value||'').trim();const saldo=0;
+async function salvarBanco(id){const nome=($('bNome').value||'').trim();const saldo=lerValor('bSaldo');
  if(!nome){aviso('Coloca o nome do banco.');return}
  await acao(async()=>{if(id)await atualizarRegistro(id,{nome,saldo});
   else await criarRegistro('banco',{nome,saldo});fecharFolha()})}
 
 function telaFontes(){const lista=fontes();
  return `<div class="card"><h2>💙 Fontes de renda extra ${ajuda('fontes')}</h2>
- <p class="pequeno">Saldo extra total: <b class="azul">${dinheiro(totalExtra())}</b> (só aparece aqui e no poupar)</p></div>
+ <p class="pequeno">Saldo extra total: <b class="azul">${dinheiro(totalExtra())}</b> (só aparece aqui e no poupar)</p>
+ ${saldoPrincipal()<0?`<div class="erro">Saldo principal negativo: <b>${dinheiro(saldoPrincipal())}</b></div>`:''}
+ <button class="btn ouro" style="width:100%;padding:14px" onclick="abrirEstabilizar()">⚖️ ESTABILIZAR O MÊS</button>
+ <p class="pequeno">Tira de uma fonte extra e cobre o saldo principal. Tu escolhe a fonte e quanto precisa.</p></div>
  ${lista.map((f,i)=>`<div class="card">
   <div class="pequeno">Fonte de renda ${i+1} · RENDA EXTRA</div>
   <h2 style="margin:2px 0">${esc(f.nome)}</h2>
@@ -542,6 +600,50 @@ function telaFontes(){const lista=fontes();
  <label>Nome da fonte</label><input id="fNome" placeholder="Ex.: Afiliado, bico, venda">
  <label>Valor que já tem nela (R$)</label><input id="fSaldo" inputmode="decimal" placeholder="0,00">
  <button class="btn" style="width:100%" onclick="salvarFonte()">Adicionar fonte</button></div>`}
+function abrirEstabilizar(){const falta=Math.max(0,-saldoPrincipal());
+ abrirFolha(`<h2>⚖️ Estabilizar o mês</h2>
+ <p class="pequeno">Saldo principal: <b>${brl(saldoPrincipal())}</b>${falta?' · pra zerar precisa de <b>'+brl(falta)+'</b>':''}.<br>
+ Sai da fonte escolhida e entra no saldo principal. O total não muda.</p>
+ <label>Tirar de qual fonte?</label>
+ <select id="eFonte">${fontes().map(f=>`<option value="${f.id}">${esc(f.nome)} (${brl(saldoFonte(f))})</option>`).join('')}</select>
+ <label>Quanto precisa (R$)</label><input id="eValor" inputmode="decimal" value="${falta?String(falta.toFixed(2)).replace('.',','):''}" placeholder="0,00">
+ <button class="btn ouro" style="width:100%;padding:15px" onclick="confirmarEstabilizar()">Estabilizar</button>
+ <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
+function confirmarEstabilizar(){const valor=lerValor('eValor');
+ const f=fontes().find(x=>x.id===$('eFonte').value);if(!f)return;
+ if(valor<=0){aviso('Coloca quanto tu precisa.');return}
+ if(valor>saldoFonte(f)){aviso('Valor maior que o saldo da fonte '+f.nome+' ('+brl(saldoFonte(f))+').');return}
+ abrirFolha(`<h2>Confirmar estabilizar?</h2>
+ <p>Tirar <b>${brl(valor)}</b> de <b>${esc(f.nome)}</b> e colocar no saldo principal.<br>
+ Saldo principal fica <b>${brl(saldoPrincipal()+valor)}</b> · ${esc(f.nome)} fica <b>${brl(saldoFonte(f)-valor)}</b>.</p>
+ <button class="btn ouro" style="width:100%;padding:15px" onclick="gravarEstabilizar('${f.id}',${valor})">Confirmar</button>
+ <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="abrirEstabilizar()">Voltar</button>`)}
+async function gravarEstabilizar(fonteId,valor){const f=fontes().find(x=>x.id===fonteId);
+ await acao(async()=>{
+  await criarRegistro('transacao',{kind:'saida',valor,setor:'Estabilizar o mês',data:hoje(),fixo:false,
+   fonteId,transferencia:true,descricao:'Foi pro saldo principal',recorrenteId:null,mesRef:mesAtual()});
+  await criarRegistro('transacao',{kind:'entrada',valor,setor:'Estabilizar o mês',data:hoje(),fixo:false,
+   fonteId:null,transferencia:true,descricao:'Veio da fonte '+(f?f.nome:''),recorrenteId:null,mesRef:mesAtual()});
+  fecharFolha()})}
+function abrirDevolverPoupanca(){const debito=debitoPoupanca();const cfg=config();
+ abrirFolha(`<h2>Devolver pra poupança</h2>
+ <p class="pequeno">Débito: <b>${(debito/cfg.alvo*100).toFixed(2).replace('.',',')}% da meta</b> (${brl(debito)}).</p>
+ <label>Devolver de onde?</label>
+ <select id="dOrigem"><option value="">Saldo principal (${brl(saldoPrincipal())})</option>
+ ${fontes().map(f=>`<option value="${f.id}">Fonte: ${esc(f.nome)} (${brl(saldoFonte(f))})</option>`).join('')}</select>
+ <label>Valor (R$)</label><input id="dValor" inputmode="decimal" value="${String(debito.toFixed(2)).replace('.',',')}">
+ <button class="btn ouro" style="width:100%;padding:15px" onclick="gravarDevolucao()">Devolver</button>
+ <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
+async function gravarDevolucao(){const valor=lerValor('dValor');
+ const fonteId=$('dOrigem').value||null;
+ if(valor<=0||valor>debitoPoupanca()){aviso('Valor até o débito de '+brl(debitoPoupanca())+'.');return}
+ await acao(async()=>{
+  await criarRegistro('transacao',{kind:'saida',valor,setor:'Devolver pra poupança',data:hoje(),fixo:false,
+   fonteId,transferencia:true,descricao:'Devolução do que usou da poupança',recorrenteId:null,mesRef:mesAtual()});
+  await criarRegistro('transacao',{kind:'entrada',valor,setor:'Devolver pra poupança',data:hoje(),fixo:false,
+   fonteId:null,origemPoupanca:true,devolucao:true,transferencia:true,descricao:'Devolvido pra poupança',
+   recorrenteId:null,mesRef:mesAtual()});
+  fecharFolha()})}
 async function salvarFonte(){const nome=($('fNome').value||'').trim();
  const saldoInicial=lerValor('fSaldo');
  if(!nome){aviso('Coloca o nome da fonte.');return}
@@ -633,15 +735,19 @@ function aprovarPlanejado(id){const p=planejados().find(x=>x.id===id);if(!p)retu
  <label>Usar qual dinheiro?</label>
  <select id="apOrigem"><option value="">Saldo principal / salário (${brl(saldoPrincipal())})</option>
  ${fontes().map(f=>`<option value="${f.id}">Renda extra: ${esc(f.nome)} (${brl(saldoFonte(f))})</option>`).join('')}
+ <option value="poupanca">Poupança intocável (${brl(totalGuardado())}) — fica pra devolver</option>
  </select>
+ ${p.valor>saldoPrincipal()?'<p class="erro">⚠️ Você não tem mais dinheiro na conta principal pra esse valor. Recomendamos usar uma das fontes extras.</p>':''}
  <button class="btn verde" style="width:100%;padding:15px" onclick="confirmarAprovacao('${id}')">Aprovar e descontar</button>
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
 async function confirmarAprovacao(id){const p=planejados().find(x=>x.id===id);
- const fonteId=$('apOrigem').value||null;
+ const escolha=$('apOrigem').value||null;
+ const origemPoupanca=escolha==='poupanca';const fonteId=origemPoupanca?null:escolha;
+ if(origemPoupanca&&p.valor>totalGuardado()){aviso('Valor maior que o guardado na poupança ('+brl(totalGuardado())+').');return}
  await acao(async()=>{const reg=porTipo('planejado').find(r=>r.id===id);
   if(!reg||reg.dados.status!=='pendente'){fecharFolha();return}
   await criarRegistro('transacao',{kind:'saida',valor:p.valor,
-   setor:p.descricao||p.categoria,data:hoje(),fixo:false,fonteId,recorrenteId:null,
+   setor:p.descricao||p.categoria,data:hoje(),fixo:false,fonteId,origemPoupanca,recorrenteId:null,
    mesRef:mesAtual(),planejadoPessoa:p.pessoa});
   await atualizarRegistro(id,Object.assign({},reg.dados,{status:'aprovado'}));
   fecharFolha()})}
@@ -671,7 +777,7 @@ function extraDoMes(mes){let entrou=0,gastou=0,guardou=0;
   if(t.kind==='entrada')entrou+=+t.valor;else gastou+=+t.valor}
  for(const p of poupancas())if(p.fonteId&&mesDe(p.data)===mes)guardou+=+p.valor;
  return{entrou,gastou,guardou,sobrou:entrou-gastou-guardou}}
-function telaEstatisticas(){const lista=doMes(mesSel);
+function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia);
  const gd=lista.filter(t=>t.kind==='saida'&&!t.fixo);
  const gf=lista.filter(t=>t.kind==='saida'&&t.fixo);
  const ed=lista.filter(t=>t.kind==='entrada'&&!t.fixo&&!t.fonteId);
@@ -684,7 +790,39 @@ function telaEstatisticas(){const lista=doMes(mesSel);
   <div class="barra" style="flex:1"><i class="azul" style="width:${Math.min(100,v/maior*100)}%"></i></div>
   <b>${dinheiro(v)}</b></div>`;
  const variacao=anterior.entrou>0?Math.round((atual.entrou-anterior.entrou)/anterior.entrou*100):null;
+ const gastos=lista.filter(t=>t.kind==='saida');
+ const totalGasto=gastos.reduce((s,t)=>s+ +t.valor,0);
+ const ant=doMes(somaMes(mesSel,-1)).filter(t=>!t.transferencia&&t.kind==='saida');
+ const totalAnt=ant.reduce((s,t)=>s+ +t.valor,0);
+ const [ano,mm]=mesSel.split('-').map(Number);
+ const diasMes=new Date(ano,mm,0).getDate();
+ const diasContados=mesSel===mesAtual()?new Date().getDate():diasMes;
+ const porSetor=[...mapaSetor(gastos).entries()].sort((a,b)=>b[1]-a[1]);
+ const porDia=new Map();gastos.forEach(t=>porDia.set(t.data,(porDia.get(t.data)||0)+ +t.valor));
+ const maiorDia=[...porDia.entries()].sort((a,b)=>b[1]-a[1])[0];
+ const nG=gastos.filter(t=>!t.fixo).length,nGant=ant.filter(t=>!t.fixo).length;
+ const guardadoMes=poupancas().filter(p=>mesDe(p.data)===mesSel).reduce((s,p)=>s+ +p.valor,0);
+ const fixoTotal=gf.reduce((s,t)=>s+ +t.valor,0),diarioTotal=gd.reduce((s,t)=>s+ +t.valor,0);
+ const comp=totalAnt>0?Math.round((totalGasto-totalAnt)/totalAnt*100):null;
+ const linhaHab=(r,v)=>`<div class="mov"><span style="flex:1">${r}</span><b>${v}</b></div>`;
  return `${seletorMes()}<div class="linha"><h2 style="margin:0">Estatísticas</h2>${ajuda('estatisticas')}</div>
+ <div class="card"><h2>📈 Hábitos e monitoramento</h2>
+ ${linhaHab('Gasto total do mês',dinheiro(totalGasto))}
+ ${linhaHab('Média por dia ('+diasContados+' dias)',dinheiro(diasContados?totalGasto/diasContados:0))}
+ ${linhaHab('Gastos diários (G)',nG+' · mês anterior '+nGant)}
+ ${linhaHab('Comparado ao mês anterior',comp===null?'sem mês anterior':(comp>=0?'+':'')+comp+'%')}
+ ${porSetor.length?linhaHab('Setor que mais pesou',esc(porSetor[0][0])+' · '+dinheiro(porSetor[0][1])):''}
+ ${maiorDia?linhaHab('Dia de maior gasto',dataBR(maiorDia[0])+' · '+dinheiro(maiorDia[1])):''}
+ ${linhaHab('Fixos × diários',dinheiro(fixoTotal)+' × '+dinheiro(diarioTotal))}
+ ${linhaHab('Guardado no mês',dinheiro(guardadoMes))}
+ ${debitoPoupanca()>0?linhaHab('Débito com a poupança',(olhoAberto?(debitoPoupanca()/config().alvo*100).toFixed(2).replace('.',',')+'% da meta':'***%')):''}
+ <h2 style="margin-top:14px">Últimos 6 meses</h2>
+ ${[5,4,3,2,1,0].map(n=>{const m=somaMes(mesSel,-n);
+  const g=doMes(m).filter(t=>!t.transferencia&&t.kind==='saida').reduce((s,t)=>s+ +t.valor,0);
+  const gu=poupancas().filter(p=>mesDe(p.data)===m).reduce((s,p)=>s+ +p.valor,0);
+  return `<div class="mov"><span style="flex:1;text-transform:capitalize">${nomeMes(m)}</span>
+  <span class="pequeno">gastou ${dinheiro(g)} · guardou ${dinheiro(gu)}</span></div>`}).join('')}
+ </div>
  ${donut('Gastos diários',mapaSetor(gd))}
  ${donut('Gastos fixos',mapaSetor(gf))}
  ${donut('Entradas diárias',mapaSetor(ed))}
