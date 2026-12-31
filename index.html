@@ -408,7 +408,7 @@ function telaInicio(){const lista=numeradas(mesSel);
  <div class="card"><div class="linha"><span class="pequeno">Saldo principal</span>${ajuda('inicio')}</div>
  <div class="saldo">${dinheiro(saldoPrincipal())}</div>
  ${nomeBanco(config().bancoSaldo)?`<div class="pequeno">🏦 está no banco: <b>${esc(nomeBanco(config().bancoSaldo))}</b></div>`:''}
- <div class="pequeno">Guardado no intocável: <b>${dinheiro(totalGuardado())}</b> (${olhoAberto?pctMeta(cfg.alvo>0?totalGuardado()/cfg.alvo*100:0):'***%'} da meta) · falta ${dinheiro(Math.max(0,cfg.alvo-totalGuardado()))} pra meta</div>
+ <div class="pequeno">Guardado no intocável: <b>${olhoAberto?pctMeta(cfg.alvo>0?totalGuardado()/cfg.alvo*100:0):'***%'} da meta</b></div>
  ${debitoPoupanca()>0?`<div class="erro" style="margin:10px 0">⚠️ Débito com a poupança: <b>${olhoAberto?(debitoPoupanca()/cfg.alvo*100).toFixed(2).replace('.',',')+'%':'***%'} da meta</b> pra devolver
   <button class="btn ouro mini" style="margin-left:8px" onclick="abrirDevolverPoupanca()">Devolver</button></div>`:''}
  <div class="grandes">
