@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v24';
+const VERSAO='margem-v25';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -189,6 +189,7 @@ function aplicarTema(){document.body.classList.toggle('claro',tema==='claro');
  if(corBotao)document.documentElement.style.setProperty('--roxo',corBotao);
  else document.documentElement.style.removeProperty('--roxo');}
 const dinheiro=v=>olhoAberto?brl(v):'R$ ******';
+const pctMeta=v=>{const n=Math.abs(v);return v.toFixed(n>0&&n<1?2:1).replace('.',',')+'%'};
 const primeiroNome=n=>String(n||'').trim().split(/\s+/)[0]||'';
 
 async function sbAuth(path,body){const r=await fetch(SB_URL+'/auth/v1/'+path,{method:'POST',
@@ -407,7 +408,7 @@ function telaInicio(){const lista=numeradas(mesSel);
  <div class="card"><div class="linha"><span class="pequeno">Saldo principal</span>${ajuda('inicio')}</div>
  <div class="saldo">${dinheiro(saldoPrincipal())}</div>
  ${nomeBanco(config().bancoSaldo)?`<div class="pequeno">🏦 está no banco: <b>${esc(nomeBanco(config().bancoSaldo))}</b></div>`:''}
- <div class="pequeno">Guardado no intocável: <b>${dinheiro(totalGuardado())}</b> · falta ${dinheiro(Math.max(0,cfg.alvo-totalGuardado()))} pra meta</div>
+ <div class="pequeno">Guardado no intocável: <b>${dinheiro(totalGuardado())}</b> (${olhoAberto?pctMeta(cfg.alvo>0?totalGuardado()/cfg.alvo*100:0):'***%'} da meta) · falta ${dinheiro(Math.max(0,cfg.alvo-totalGuardado()))} pra meta</div>
  ${debitoPoupanca()>0?`<div class="erro" style="margin:10px 0">⚠️ Débito com a poupança: <b>${olhoAberto?(debitoPoupanca()/cfg.alvo*100).toFixed(2).replace('.',',')+'%':'***%'} da meta</b> pra devolver
   <button class="btn ouro mini" style="margin-left:8px" onclick="abrirDevolverPoupanca()">Devolver</button></div>`:''}
  <div class="grandes">
@@ -847,7 +848,7 @@ function telaMeta(){const cfg=config();const guardado=totalGuardado();
   etapas.push({mes:somaMes(mesAtual(),i),valor:cfg.guardarMes,acumulado})}
  return `<div class="card"><h2>🎯 Meta ${ajuda('meta')}</h2>
  <div class="saldo">${dinheiro(guardado)}</div>
- <div class="pequeno">de ${dinheiro(cfg.alvo)} · faltam ${dinheiro(falta)} (${pct.toFixed(1).replace('.',',')}%)</div>
+ <div class="pequeno">de ${dinheiro(cfg.alvo)} · faltam ${dinheiro(falta)} (${olhoAberto?pctMeta(pct):'***%'})</div>
  <div class="barra"><i style="width:${pct}%"></i></div>
  <div class="pequeno">Veio da renda extra: ${dinheiro(guardadoExtra())} · do saldo principal: ${dinheiro(guardado-guardadoExtra())}</div>
  <button class="btn ouro" style="width:100%;padding:15px;margin-top:12px" onclick="abrirPoupar()">🔒 GUARDAR PRIMEIRO</button>
