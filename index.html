@@ -123,7 +123,7 @@ input,textarea,select{user-select:text;-webkit-user-select:text}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v61';
+const VERSAO='margem-v62';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -705,6 +705,7 @@ function telaPlanejar(){const pessoas=pessoasPlanejar();const cats=categoriasPla
   onclick="filtroPessoa='${esc(p).replace(/'/g,"\\'")}';render()">${esc(p)}</button>`).join('')}
  <button class="chip" onclick="adicionarPessoa()">+ Novo integrante</button></div>
  <p class="pequeno">Pendente total: <b>${dinheiro(pendentes.reduce((s,p)=>s+ +p.valor,0))}</b> · simular não desconta nada</p>
+ <button class="btn" style="width:100%;margin:6px 0" onclick="simularTodos()">🧮 Simular todos</button>
  ${lista.map(p=>`<div class="mov"><div style="flex:1;min-width:0">
    <b>${esc(p.descricao||p.categoria)}</b>
    <div class="pequeno">${esc(p.pessoa)} · ${esc(p.categoria)}${p.quem?' · <span class="nomezinho">'+esc(primeiroNome(p.quem))+'</span>':''}
@@ -750,6 +751,23 @@ async function salvarPlanejado(){const valor=lerValor('plValor');
  await acao(async()=>{await criarRegistro('planejado',{pessoa:$('plPessoa').value,
   categoria:$('plCategoria').value,descricao:($('plDesc').value||'').trim(),valor,
   status:'pendente',data:hoje()})})}
+
+function simularTodos(){const pend=planejados().filter(p=>p.status==='pendente');
+ if(!pend.length){aviso('Nada planejado pendente pra simular.');return}
+ const total=pend.reduce((s,p)=>s+ +p.valor,0);
+ const principal=saldoPrincipal(),extra=totalExtra(),guardado=totalGuardado();
+ const tudo=principal+extra+guardado;
+ abrirFolha(`<h2>Simulação de todos</h2>
+ ${pend.map(p=>`<div class="mov"><span style="flex:1"><b>${esc(p.descricao||p.categoria)}</b>
+  <span class="pequeno">${esc(p.pessoa)}</span></span><b>${brl(p.valor)}</b></div>`).join('')}
+ <p><b>Total: ${brl(total)}</b></p>
+ <p class="pequeno">Conta principal: ${brl(principal)} → fica <b>${brl(principal-total)}</b><br>
+ Renda extra: ${brl(extra)} → fica <b class="azul">${brl(extra-total)}</b><br>
+ Tudo junto (principal + extra + guardado ${brl(guardado)}): ${brl(tudo)} →
+ <b>${tudo>=total?'sobra '+brl(tudo-total):'falta '+brl(total-tudo)}</b>.<br>
+ Simular não desconta nada.</p>
+ <button class="btn fantasma" style="width:100%" onclick="fecharFolha()">Só simulei</button>`)}
+
 function simularPlanejado(id){const p=planejados().find(x=>x.id===id);if(!p)return;
  abrirFolha(`<h2>Simulação</h2>
  <p>${esc(p.descricao||p.categoria)} · <b>${brl(p.valor)}</b></p>
