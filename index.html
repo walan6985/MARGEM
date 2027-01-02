@@ -130,7 +130,7 @@ details.card summary{transition:opacity .15s ease}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v72';
+const VERSAO='margem-v73';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -868,19 +868,25 @@ async function adicionarCicloEmp(){const lista=ciclosEmp();
  await salvarCiclosEmp(lista)}
 function cardCiclosEmp(){const lista=ciclosEmp();
  const totalJuntar=lista.reduce((s,c)=>s+ +c.valor,0);
- const totalPagar=lista.reduce((s,c)=>s+ +c.parcela*c.parcelas,0);
- const concluidos=lista.filter(c=>c.pagas.every(Boolean)).length;
- return `<details class="card" open><summary style="font-size:18px;font-weight:700;cursor:pointer">🔁 Ciclos de renda com empréstimo</summary>
- <p class="pequeno">${lista.length} ciclos este ano · ${concluidos} concluído(s) · juntar ${dinheiro(totalJuntar)} · pagar ${dinheiro(totalPagar)} · custo ${dinheiro(totalPagar-totalJuntar)}</p>
- ${lista.map((c,ci)=>{const feito=c.pagas.every(Boolean);
-  return `<div class="mov" style="align-items:flex-start"><div style="flex:1">
-   <b>Ciclo ${ci+1}</b> ${feito?'✅ concluído':c.ativo?'🟢 ativado':'⚪ aguardando'}<br>
-   <span class="pequeno">Pega ${dinheiro(c.valor)} · ${c.parcelas}x de ${dinheiro(c.parcela)}</span><br>
-   ${c.pagas.map((pg,pi)=>`<button class="chip ${pg?'sel':''}" onclick="marcarParcelaEmp(${ci},${pi})">${pg?'✅':'⬜'} ${pi+1}ª parcela</button>`).join(' ')}
-  </div><div style="display:flex;flex-direction:column;gap:4px">
-   <button class="chip" onclick="editarCicloEmp(${ci})">✏️ Editar</button>
-   <button class="chip" onclick="excluirCicloEmp(${ci})">🗑️ Excluir</button>
-  </div></div>`}).join('')}
+ const concluidos=lista.filter(c=>c.pagas.every(Boolean));
+ const juntado=concluidos.reduce((s,c)=>s+ +c.valor,0);
+ const atualIdx=lista.findIndex(c=>!c.pagas.every(Boolean));
+ const atual=atualIdx>=0?lista[atualIdx]:null;
+ const pagasAtual=atual?atual.pagas.filter(Boolean).length:0;
+ const saldoCrescendo=juntado+(atual?atual.valor*pagasAtual/atual.parcelas:0);
+ return `<details class="card"><summary style="font-size:18px;font-weight:700;cursor:pointer">🔁 Ciclos de renda com empréstimo <span style="float:right;color:#9aa0a6">▸</span></summary>
+ ${concluidos.map((c,i)=>`<div class="mov"><span style="flex:1">✅ Ciclo ${i+1}/${lista.length} concluído</span><b>${dinheiro(c.valor)}</b></div>`).join('')}
+ ${atual?`<div style="margin-top:8px"><b>Ciclo ${atualIdx+1}/${lista.length}</b> 🟢 ativado<br>
+  <span class="pequeno">Pega ${dinheiro(atual.valor)} · ${atual.parcelas}x de ${dinheiro(atual.parcela)}</span><br>
+  ${atual.pagas.map((pg,pi)=>`<button class="chip ${pg?'sel':''}" onclick="marcarParcelaEmp(${atualIdx},${pi})">${pg?'✅':'⬜'} ${pi+1}ª parcela</button>`).join(' ')}
+  <div style="margin-top:6px"><button class="chip" onclick="editarCicloEmp(${atualIdx})">✏️ Editar</button>
+  <button class="chip" onclick="excluirCicloEmp(${atualIdx})">🗑️ Excluir</button></div></div>`
+ :'<p class="pequeno">🎉 Todos os ciclos concluídos!</p>'}
+ <div style="border-top:1px solid rgba(255,255,255,.12);margin-top:10px;padding-top:10px">
+  <div class="linha"><span style="flex:1">Saldo juntado nos ciclos</span><b>${dinheiro(saldoCrescendo)}</b></div>
+  <div class="barra"><i style="width:${totalJuntar?Math.min(100,saldoCrescendo/totalJuntar*100):0}%"></i></div>
+  <div class="pequeno">de ${dinheiro(totalJuntar)} no total dos ${lista.length} ciclos</div>
+ </div>
  <button class="btn fantasma" style="width:100%;margin-top:8px" onclick="adicionarCicloEmp()">+ Novo ciclo</button>
  </details>`}
 
