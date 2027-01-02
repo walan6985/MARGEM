@@ -123,7 +123,7 @@ input,textarea,select{user-select:text;-webkit-user-select:text}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v65';
+const VERSAO='margem-v66';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -1131,7 +1131,7 @@ async function mePagar(){const valor=lerValor('pjValor');const destino=$('pjDest
    destino:destino==='poupanca'?'Poupança':destino?(fontes().find(f=>f.id===destino)||{}).nome||'Fonte':'Conta principal'});
   await salvarMei(m)})}
 function cardMePagar(){const m=meiCfg();const ret=(m.retiradas||[]).slice(-5).reverse();
- return `<div class="card"><h3>💸 Me pagar (sair da PJ)</h3>
+ return `<details class="card"><summary style="font-size:18px;font-weight:700;cursor:pointer">💸 Me pagar (sair da PJ) ▸</summary>
  <p class="pequeno">A empresa te paga: escolhe o valor e pra qual setor o dinheiro vai.</p>
  <label>Valor (R$)<input id="pjValor" inputmode="decimal" placeholder="500,00"></label>
  <label>Vai pra onde?<select id="pjDestino">
@@ -1140,7 +1140,7 @@ function cardMePagar(){const m=meiCfg();const ret=(m.retiradas||[]).slice(-5).re
  <option value="poupanca">Poupança (guardar)</option></select></label>
  <button class="btn" style="width:100%;background:#2563eb;color:#fff" onclick="mePagar()">Me pagar</button>
  ${ret.map(r=>`<div class="linha" style="justify-content:space-between">
-  <span class="pequeno">${r.data} → ${esc(r.destino)}</span><b>${brl(r.valor)}</b></div>`).join('')}</div>`}
+  <span class="pequeno">${r.data} → ${esc(r.destino)}</span><b>${brl(r.valor)}</b></div>`).join('')}</details>`}
 
 
 async function adicionarAReceber(){const valor=lerValor('arValor');
@@ -1158,7 +1158,7 @@ async function apagarAReceber(id){if(!confirm('Excluir esse a receber?'))return;
  const m=meiCfg();m.areceber=(m.areceber||[]).filter(x=>x.id!==id);await salvarMei(m)}
 function cardAReceber(){const m=meiCfg();const lista=m.areceber||[];
  const total=lista.reduce((s,x)=>s+ +x.valor,0);
- return `<div class="card"><h3>⏳ A receber (PJ)</h3>
+ return `<details class="card"><summary style="font-size:18px;font-weight:700;cursor:pointer">⏳ A receber (PJ) ▸</summary>
  <p style="color:#9aa0a6">Saldo a receber: <b style="color:#9aa0a6">${brl(total)}</b>
  <span class="pequeno">— ainda não foi pro caixa</span></p>
  <p class="pequeno">Segura o dedo num item pra marcar recebido ou cancelar.</p>
@@ -1170,7 +1170,7 @@ function cardAReceber(){const m=meiCfg();const lista=m.areceber||[];
   <button class="btn fantasma mini" onclick="apagarAReceber('${x.id}')">Cancelar</button></span></div>`).join('')}
  <label>Valor (R$)<input id="arValor" inputmode="decimal" placeholder="300,00"></label>
  <label>Observação<input id="arObs" placeholder="Cliente / serviço"></label>
- <button class="btn fantasma" style="width:100%" onclick="adicionarAReceber()">Anotar a receber</button></div>`}
+ <button class="btn fantasma" style="width:100%" onclick="adicionarAReceber()">Anotar a receber</button></details>`}
 
 function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  const fat=faturamentoMei(ano),teto=110000,pct=Math.min(100,fat/teto*100);
@@ -1198,14 +1198,14 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  <p><b>${brl(fat)}</b> de ${brl(teto)} (${pct.toFixed(1).replace('.',',')}%)</p>
  <div style="background:#ffffff22;border-radius:99px;height:14px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${pct>90?'#ff5a5a':'#37d67a'}"></div></div>
  <p class="pequeno">Teto informado de R$ 110 mil/ano a partir de 2027 — conferir o vigente no portal do MEI.</p></div>
- <div class="card"><h3>➕ Receita do MEI</h3>
+ <details class="card"><summary style="font-size:18px;font-weight:700;cursor:pointer">➕ Lançar receita ▸</summary>
  <label>Valor (R$)<input id="meiValor" inputmode="decimal" placeholder="150,00"></label>
  <label>Data<input id="meiData" type="date" value="${hojeISO()}"></label>
  <label>Observação<input id="meiDesc" placeholder="Serviço / venda"></label>
  <button class="btn" style="width:100%" onclick="adicionarReceitaMei()">Lançar receita MEI</button>
  ${m.receitas.slice(-8).reverse().map(r=>`<div class="linha" style="justify-content:space-between">
   <span>${esc(r.desc)} <span class="pequeno">${r.data} </span></span>
-  <span><b>${brl(r.valor)}</b> <button class="btn fantasma lixeira" onclick="apagarReceitaMei('${r.id}')">🗑️</button></span></div>`).join('')}</div>
+  <span><b>${brl(r.valor)}</b> <button class="btn fantasma lixeira" onclick="apagarReceitaMei('${r.id}')">🗑️</button></span></div>`).join('')}</details>
  ${cardAReceber()}
  ${cardMePagar()}
  <div class="card"><h3>📅 DAS do mês</h3>${linhasDas}
