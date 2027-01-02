@@ -122,6 +122,11 @@ button:active{transform:scale(.97)}
 details.card summary{transition:opacity .15s ease}
 .mov{transition:background .15s ease}
 .folha .caixa{animation:surgir .25s ease both}
+.tut-balao{position:fixed;left:14px;right:14px;bottom:92px;z-index:60;max-width:440px;margin:0 auto;background:linear-gradient(135deg,#dcfce7,#a3e635);color:#14532d;border-radius:18px;padding:16px;box-shadow:0 12px 34px rgba(0,0,0,.4);opacity:0;transform:translateY(12px);transition:opacity .25s ease,transform .25s ease}
+.tut-balao.aberto{opacity:1;transform:none}
+.tut-balao:after{content:'';position:absolute;left:50%;bottom:-9px;width:18px;height:18px;background:#a3e635;transform:translateX(-50%) rotate(45deg);border-radius:3px}
+.tut-brilho{position:relative;z-index:61;background:linear-gradient(135deg,#4ade80,#a3e635)!important;color:#14532d!important;animation:tutPulso 1s ease-in-out infinite}
+@keyframes tutPulso{0%,100%{box-shadow:0 0 0 0 rgba(163,230,53,.75)}50%{box-shadow:0 0 0 12px rgba(163,230,53,0)}}
 .pop-fundo{position:fixed;inset:0;z-index:50;background:rgba(5,2,15,.55);display:flex;align-items:center;justify-content:center;padding:18px;opacity:0;transition:opacity .22s ease}
 .pop-fundo.aberto{opacity:1}
 .pop-caixa{background:var(--bg2);color:var(--text);width:100%;max-width:440px;border-radius:20px;padding:18px;border:1px solid var(--borda);transform:translateY(14px) scale(.96);opacity:0;transition:transform .25s cubic-bezier(.2,.9,.3,1.2),opacity .2s ease}
@@ -142,7 +147,7 @@ body.claro .pop-caixa{background:#fff}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v78';
+const VERSAO='margem-v79';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -409,12 +414,15 @@ async function fazerAuth(){erroAuth='';msgAuth='';
  await acao(async()=>{let d;
   if(telaAuth==='criar'){const nome=($('authNome').value||'').trim();
    if(!nome){erroAuth='Coloca teu nome.';render();return}
-   d=await sbAuth('signup',{email,password:senha,data:{nome}});
+   d=await sbAuth('signup',{email,password:senha,data:{nome}});localStorage.setItem('margem-tutorial-pendente','1');
    if(!d.access_token)d=await sbAuth('token?grant_type=password',{email,password:senha});
   }else d=await sbAuth('token?grant_type=password',{email,password:senha});
   if(!d.access_token)throw new Error('Confere o e-mail pra confirmar o cadastro e entra de novo.');
   token=d.access_token;refresh=d.refresh_token;usuario=d.user;guardarSessao();
-  await carregarTudo();aba='inicio';})}
+  await carregarTudo();aba='inicio';
+ if(localStorage.getItem('margem-tutorial-pendente')==='1'&&localStorage.getItem(chaveUsuario('tutorial'))!=='1'){
+  localStorage.removeItem('margem-tutorial-pendente');
+  setTimeout(()=>iniciarTutorial(false),600)}})}
 async function esqueciSenha(){const email=($('authEmail').value||'').trim().toLowerCase();
  if(!email){erroAuth='Escreve teu e-mail primeiro.';render();return}
  await acao(async()=>{await sbAuth('recover',{email});
@@ -428,9 +436,48 @@ function cabecalho(){return `<header><div class="logo">Margem<b>.</b></div>
  <button class="icone" onclick="editarPerfil()" aria-label="Editar perfil">✏️</button>
  <button class="icone" onclick="olhoAberto=!olhoAberto;localStorage.setItem('margem-olho',olhoAberto?'1':'0');render()" aria-label="Mostrar ou ocultar saldos">${olhoAberto?'👁️':'🙈'}</button>
  <button class="icone" onclick="aba='config';render()" aria-label="Configurações">⚙️</button></header>`}
-function navHTML(){const itens=[['inicio','🏠','Início'],['bancos','🏦','Bancos'],['fontes','💙','Fontes'],
+const ABAS_AVANCADAS=['estatisticas','meta','mei'];
+function chaveUsuario(p){return 'margem-'+p+'-'+((usuario&&usuario.email)||'')}
+function avancadoLiberado(){const v=localStorage.getItem(chaveUsuario('avancado'));
+ if(v!==null)return v==='1';
+ return transacoes().length>0}
+function liberarAvancado(ligar){localStorage.setItem(chaveUsuario('avancado'),ligar?'1':'0');
+ if(!ligar&&ABAS_AVANCADAS.includes(aba))aba='inicio';
+ render();if(ligar)setTimeout(()=>iniciarTutorial(true),350)}
+const TUT_PASSOS=[
+ ['inicio','🏠 Início','Teu saldo principal e os lançamentos do mês. Entrada, saída e guardar primeiro ficam aqui.'],
+ ['bancos','🏦 Bancos','Onde teu dinheiro está: PicPay, Itaú, poupança. Tu marca qual é a conta principal.'],
+ ['fontes','💙 Fontes','Renda extra separada: afiliado, bico, venda. Não mistura com o salário.'],
+ ['planejar','🛒 Planejar','Anota o que precisa comprar pra cada pessoa e simula antes de gastar. Simular não desconta nada.'],
+ ['codigos','🔑 Códigos','Teu código da conta. Compartilha com quem tu confia: cada um entra com o próprio login e vocês viram uma conta só.'],
+ ['estatisticas','📊 Estatísticas','Seção avançada: pra onde o dinheiro foi, renda extra e os ciclos de empréstimo.'],
+ ['meta','🎯 Meta','Seção avançada: quanto tu quer juntar e quanto guardar por mês pra chegar lá.'],
+ ['mei','🧾 PJ','Seção avançada: faturamento do MEI, DAS, a receber e te pagar da empresa pra ti.']];
+let tutLista=[],tutIdx=0;
+function iniciarTutorial(soAvancadas){tutLista=TUT_PASSOS.filter(p=>{
+  if(soAvancadas)return ABAS_AVANCADAS.includes(p[0]);
+  return avancadoLiberado()||!ABAS_AVANCADAS.includes(p[0])});
+ tutIdx=0;mostrarPassoTutorial()}
+function mostrarPassoTutorial(){document.querySelectorAll('.tut-brilho').forEach(b=>b.classList.remove('tut-brilho'));
+ const antigo=$('tutBalao');if(antigo)antigo.remove();
+ if(tutIdx>=tutLista.length){localStorage.setItem(chaveUsuario('tutorial'),'1');return}
+ const [a,titulo,texto]=tutLista[tutIdx];
+ const btn=document.querySelector(`nav button[data-aba="${a}"]`);
+ if(btn)btn.classList.add('tut-brilho');
+ const d=document.createElement('div');d.className='tut-balao';d.id='tutBalao';
+ d.innerHTML=`<b style="font-size:17px">${titulo}</b>
+ <p style="margin:7px 0 12px;font-size:15px;line-height:1.45">${texto}</p>
+ <div style="display:flex;gap:9px;align-items:center">
+ <span style="flex:1;font-size:13px;font-weight:700">${tutIdx+1} de ${tutLista.length}</span>
+ <button class="chip" onclick="pularTutorial()">Pular</button>
+ <button class="chip" style="background:#14532d;color:#fff;border-color:#14532d" onclick="tutIdx++;mostrarPassoTutorial()">${tutIdx===tutLista.length-1?'Terminar':'Próximo →'}</button></div>`;
+ document.body.appendChild(d);
+ requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('aberto')))}
+function pularTutorial(){tutIdx=tutLista.length;mostrarPassoTutorial()}
+function navHTML(){let itens=[['inicio','🏠','Início'],['bancos','🏦','Bancos'],['fontes','💙','Fontes'],
  ['planejar','🛒','Planejar'],['estatisticas','📊','Estatísticas'],['meta','🎯','Meta'],['mei','🧾','PJ'],['codigos','🔑','Códigos']];
- return `<nav>${itens.map(([a,i,n])=>`<button class="${aba===a?'sel':''}" onclick="aba='${a}';render()"><span>${i}</span>${n}</button>`).join('')}</nav>`}
+ if(!avancadoLiberado())itens=itens.filter(([a])=>!ABAS_AVANCADAS.includes(a));
+ return `<nav>${itens.map(([a,i,n])=>`<button data-aba="${a}" class="${aba===a?'sel':''}" onclick="aba='${a}';render()"><span>${i}</span>${n}</button>`).join('')}</nav>`}
 function seletorMes(){return `<div class="linha" style="margin:6px 0">
  <button class="btn fantasma mini" onclick="mesSel=somaMes(mesSel,-1);render()">◀</button>
  <b style="flex:1;text-align:center;text-transform:capitalize">${noCiclo(mesSel)?'🔓 ':''}${nomeMes(mesSel)}</b>
@@ -1549,7 +1596,10 @@ function telaConfig(){return `<div class="card"><h2>⚙️ Configurações</h2>
   ${['',' #ffffff','#f2c14e','#38bdf8','#4ade80'].map(c=>`<button class="chip" onclick="corLetra='${c.trim()}';localStorage.setItem('margem-cor-letra',corLetra);aplicarTema();render()">${c.trim()?'●':'Padrão'}</button>`).join('')}</div>
  <label>Cor dos botões</label><div class="chips">
   ${['','#7c4dff','#16a34a','#0284c7','#db2777','#d99a16'].map(c=>`<button class="chip" onclick="corBotao='${c}';localStorage.setItem('margem-cor-botao',corBotao);aplicarTema();render()">${c?'●':'Padrão'}</button>`).join('')}</div>
- <button class="btn fantasma" style="width:100%" onclick="abrirAjustarMes()">🗓️ Ajustar mês dos lançamentos</button>
+ <label>Seção avançada (Estatísticas, Meta e PJ)</label>
+ <button class="btn ${avancadoLiberado()?'verde':'fantasma'}" style="width:100%" onclick="liberarAvancado(${avancadoLiberado()?'false':'true'})">${avancadoLiberado()?'✅ Seção avançada liberada — tocar pra esconder':'🔓 Liberar seção avançada'}</button>
+ <button class="btn fantasma" style="width:100%;margin-top:10px" onclick="aba='inicio';render();setTimeout(()=>iniciarTutorial(false),350)">🎓 Repetir tutorial</button>
+ <button class="btn fantasma" style="width:100%;margin-top:10px" onclick="abrirAjustarMes()">🗓️ Ajustar mês dos lançamentos</button>
  <button class="btn fantasma" style="width:100%;margin-top:10px" onclick="editarPerfil()">✏️ Editar perfil (nome e e-mail)</button>
  <button class="btn vermelho" style="width:100%;margin-top:10px" onclick="sair()">Sair</button>
  <button class="btn fantasma" style="width:100%;margin-top:10px;color:#f87171" onclick="apagarMinhaConta()">🗑 Apagar minha conta e zerar do banco</button>
