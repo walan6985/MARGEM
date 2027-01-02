@@ -131,6 +131,8 @@ body.claro .pop-caixa{background:#fff}
 .pop-card{background:var(--card);border:1px solid var(--borda);border-radius:16px;padding:16px 10px;text-align:center;font-weight:700;cursor:pointer;color:var(--text);font-size:15px;transition:transform .15s ease,border-color .15s ease}
 .pop-card:active{transform:scale(.96)}
 .pop-card.destaque{grid-column:1/-1;border-color:var(--roxo)}
+.pl-acoes{width:100%;max-height:0;opacity:0;overflow:hidden;transition:max-height .28s ease,opacity .22s ease,margin .28s ease;margin-top:0}
+.pl-acoes.aberta{max-height:90px;opacity:1;margin-top:8px}
 .cardzinho{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:13px 15px;margin:7px 0;font-weight:700;cursor:pointer;color:var(--text);font-size:15px}
 </style>
 </head>
@@ -140,7 +142,7 @@ body.claro .pop-caixa{background:#fff}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v77';
+const VERSAO='margem-v78';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -735,16 +737,16 @@ function telaPlanejar(){const pessoas=pessoasPlanejar();const cats=categoriasPla
  <p class="pequeno">Pendente total: <b>${dinheiro(pendentes.reduce((s,p)=>s+ +p.valor,0))}</b> · simular não desconta nada</p>
  <button class="cardzinho" onclick="popupSimular()">🧮 Simular</button>
  <button class="cardzinho" onclick="popupGerenciar()">⚙️ Gerenciar</button>
- ${lista.map(p=>`<div class="mov" style="flex-wrap:wrap;cursor:pointer" onclick="window._plAberto=window._plAberto==='${p.id}'?null:'${p.id}';render()"><div style="flex:1;min-width:0">
+ ${lista.map(p=>`<div class="mov" style="flex-wrap:wrap;cursor:pointer" onclick="this.querySelector('.pl-acoes').classList.toggle('aberta')"><div style="flex:1;min-width:0">
    <b>${esc(p.descricao||p.categoria)}</b>
    <div class="pequeno">${esc(p.pessoa)} · ${esc(p.categoria)}${p.quem?' · <span class="nomezinho">'+esc(primeiroNome(p.quem))+'</span>':''}
    ${p.status==='aprovado'?' · ✅ aprovado':''}</div></div>
   <span class="valor">${dinheiro(p.valor)}</span>
-  ${window._plAberto===p.id?`<div style="width:100%;margin-top:8px" onclick="event.stopPropagation()">
+  <div class="pl-acoes" onclick="event.stopPropagation()">
    ${p.status==='pendente'?`<button class="chip" onclick="simularPlanejado('${p.id}')">🧮 Simular</button>
    <button class="chip" onclick="aprovarPlanejado('${p.id}')">✅ Aprovar</button>`:''}
    <button class="chip" onclick="editarValorPlanejado('${p.id}')">✏️ Editar valor</button>
-   <button class="chip" onclick="excluirRegistroConfirm('${p.id}','planejado')">🗑️ Excluir</button></div>`:''}</div>`).join('')
+   <button class="chip" onclick="excluirRegistroConfirm('${p.id}','planejado')">🗑️ Excluir</button></div></div>`).join('')
   ||'<p class="pequeno">Nada planejado aqui ainda.</p>'}
  </div>
  <div class="card"><h2>+ Anotar gasto futuro</h2>
