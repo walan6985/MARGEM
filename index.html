@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v53';
+const VERSAO='margem-v54';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -423,7 +423,7 @@ function telaInicio(){const lista=numeradas(mesSel);
  const cont={E:0,G:0,F:0,EF:0};lista.forEach(t=>cont[t.tipoSelo]++);
  const cfg=config();
  const fixos=recorrentes().filter(r=>r.ativo);
- return `${seletorMes()}
+ return `${seletorMes()}${bannerDasHome()}
  ${cicloAtualCfg()&&noCiclo(mesSel)?`<div class="card" style="text-align:center;padding:10px"><b>${rotuloCiclo()}</b><div class="pequeno">ciclo aberto — o mês novo continua o anterior, nada fecha sozinho</div></div>`:''}
  ${mesSel===mesGestaoAtual()||noCiclo(mesSel)?`<button class="btn fantasma" style="width:100%;margin:2px 0 10px" onclick="confirmarFecharMes()">🔒 ${cicloAtualCfg()?'Fechar o ciclo e começar um novo':'Fechar '+nomeMes(mesGestaoAtual())}</button>`:''}
  <div class="card"><div class="linha"><span class="pequeno">Saldo principal</span>${ajuda('inicio')}</div>
@@ -986,6 +986,25 @@ function estatisticaPJ(){const m=meiCfg();const ano=String(new Date().getFullYea
  <p class="pequeno">Números de apoio — conferir com os informes antes de entregar qualquer declaração.</p></div>
  </details>`}
 
+
+function proximoDas(){const m=meiCfg();const ano=new Date().getFullYear();
+ const meses=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+ const chaves=[(ano-1)+'-12',...meses.map((_,i)=>ano+'-'+String(i+1).padStart(2,'0'))];
+ for(const chave of chaves){if(m.das[chave]&&m.das[chave].pago)continue;
+  const[aa,mm]=chave.split('-');const venc=new Date(+aa,+mm,20);
+  const dias=Math.ceil((venc-new Date(new Date().toDateString()))/86400000);
+  const cor=dias<=7?'vermelho':dias<=15?'amarelo':'verde';
+  return{chave,rotulo:'DAS '+meses[+mm-1]+'/'+aa,venc,dias,cor}}
+ return null}
+let dasTimer=null;
+function segurarDas(el){dasTimer=setTimeout(()=>{const b=el.querySelector('.adiantarDas');if(b)b.style.display='inline-block'},600)}
+function soltarDas(){clearTimeout(dasTimer)}
+function bannerDasHome(){const d=proximoDas();if(!d||d.cor!=='vermelho')return'';
+ return `<div class="card" style="border:2px solid #ff5a5a;text-align:center">
+ <b>🔴 ${d.rotulo} — necessário pagar</b>
+ <div class="pequeno">${d.dias<0?'venceu há '+Math.abs(d.dias)+' dia(s)':'vence em '+d.dias+' dia(s)'} (${String(d.venc.getDate()).padStart(2,'0')}/${String(d.venc.getMonth()+1).padStart(2,'0')})</div>
+ <button class="btn" style="width:100%;margin-top:8px;background:#c0392b" onclick="aba='mei';render()">Pagar DAS</button></div>`}
+
 function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  const fat=faturamentoMei(ano),teto=110000,pct=Math.min(100,fat/teto*100);
  const pctIsento={servicos:32,comercio:8,transporte:16}[m.atividade]||32;
@@ -994,12 +1013,17 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  const lucro=Math.max(0,fat-dasPagos-(+m.despesas||0));
  const isento=lucro*pctIsento/100,tributavel=Math.max(0,lucro-isento);
  const meses=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
- const linhasDas=[ano-1+'-12',...meses.map((_,i)=>ano+'-'+String(i+1).padStart(2,'0'))].map(chave=>{
-  const[aa,mm]=chave.split('-');const venc=new Date(+aa,+mm,20);
-  const st=m.das[chave]&&m.das[chave].pago?'✅ Pago '+brl(m.das[chave].valor)
-   :(new Date()>venc?'🔴 Atrasado':'🟡 Em aberto');
-  return `<div class="linha" style="justify-content:space-between"><span>DAS ${meses[+mm-1]}/${aa} <span class="pequeno">(vence ${String(venc.getDate()).padStart(2,'0')}/${String(venc.getMonth()+1).padStart(2,'0')})</span></span>
-  <span>${st} <button class="btn fantasma" onclick="alternarDas('${chave}')">${m.das[chave]&&m.das[chave].pago?'Desmarcar':'Marcar pago'}</button></span></div>`}).join('');
+ const pd=proximoDas();
+ const cores={verde:['🟢','#37d67a','sem pressa'],amarelo:['🟡','#f2c14e','faltam 15 dias ou menos'],vermelho:['🔴','#ff5a5a','faltam 7 dias ou menos']};
+ const linhasDas=pd?`<div style="border:2px solid ${cores[pd.cor][1]};border-radius:14px;padding:12px"
+  onpointerdown="segurarDas(this)" onpointerup="soltarDas()" onpointerleave="soltarDas()">
+  <div class="linha" style="justify-content:space-between"><span><b>${pd.rotulo}</b>
+  <span class="pequeno">(vence ${String(pd.venc.getDate()).padStart(2,'0')}/${String(pd.venc.getMonth()+1).padStart(2,'0')})</span></span>
+  <span>${cores[pd.cor][0]} ${pd.dias<0?'Atrasado há '+Math.abs(pd.dias)+' dia(s)':'faltam '+pd.dias+' dia(s)'}</span></div>
+  <p class="pequeno">${cores[pd.cor][2]}${pd.cor==='verde'?' — segura o dedo aqui pra adiantar':''}</p>
+  <button class="btn" style="width:100%;display:${pd.cor==='verde'?'none':'block'}" onclick="alternarDas('${pd.chave}')">Marcar pago</button>
+  <button class="btn adiantarDas" style="width:100%;display:none" onclick="alternarDas('${pd.chave}')">Adiantar DAS — marcar pago</button>
+ </div>`:'<p>✅ Todos os DAS do ano pagos.</p>';
  const entradas=transacoes().filter(t=>t.kind==='entrada').slice(-15).reverse();
  return `<div class="card"><h2>🧾 PJ — Meu Negócio (MEI)</h2>
  <p class="pequeno">Separa o dinheiro do MEI do pessoal: marca as entradas que são do negócio e o app soma o faturamento do ano pra DASN e pro IRPF.</p>
@@ -1015,7 +1039,7 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  ${m.receitas.slice(-8).reverse().map(r=>`<div class="linha" style="justify-content:space-between">
   <span>${esc(r.desc)} <span class="pequeno">${r.data} </span></span>
   <span><b>${brl(r.valor)}</b> <button class="btn fantasma" onclick="apagarReceitaMei('${r.id}')">🗑️</button></span></div>`).join('')}</div>
- <div class="card"><h3>📅 DAS mês a mês</h3>${linhasDas}
+ <div class="card"><h3>📅 DAS do mês</h3>${linhasDas}
  <p class="pequeno">Lembretes de vencimento já estão ligados no chat (2 dias antes).</p></div>
 `}
 
