@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v51';
+const VERSAO='margem-v52';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -833,7 +833,7 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
  const fixoTotal=gf.reduce((s,t)=>s+ +t.valor,0),diarioTotal=gd.reduce((s,t)=>s+ +t.valor,0);
  const comp=totalAnt>0?Math.round((totalGasto-totalAnt)/totalAnt*100):null;
  const linhaHab=(r,v)=>`<div class="mov"><span style="flex:1">${r}</span><b>${v}</b></div>`;
- return `${seletorMes()}<div class="linha"><h2 style="margin:0">Estatísticas</h2>${ajuda('estatisticas')}</div>
+ return `${seletorMes()}<div class="linha"><h2 style="margin:0">Estatísticas</h2>${ajuda('estatisticas')}</div>${estatisticaPJ()}
  <div class="card"><h2>📈 Hábitos e monitoramento</h2>
  ${linhaHab('Gasto total do mês',dinheiro(totalGasto))}
  ${linhaHab('Média por dia ('+diasContados+' dias)',dinheiro(diasContados?totalGasto/diasContados:0))}
@@ -962,6 +962,30 @@ async function salvarMeiConfig(){const m=meiCfg();
  m.despesas=lerValor('meiDespesas')||0;
  m.funcionario=document.getElementById('meiFuncionario').checked;
  await salvarMei(m);aviso('MEI salvo ✓')}
+
+function estatisticaPJ(){const m=meiCfg();const ano=String(new Date().getFullYear());
+ const fat=faturamentoMei(ano);
+ const pctIsento={servicos:32,comercio:8,transporte:16}[m.atividade]||32;
+ const dasPagos=Object.entries(m.das).filter(([k,v])=>k.startsWith(ano)&&v.pago)
+   .reduce((s,[,v])=>s+(+v.valor||0),0);
+ const lucro=Math.max(0,fat-dasPagos-(+m.despesas||0));
+ const isento=lucro*pctIsento/100,tributavel=Math.max(0,lucro-isento);
+ return `<details class="card"><summary style="font-size:18px;font-weight:700;cursor:pointer">🧾 Estatística PJ</summary>
+ <div><h3>🧮 Lucro isento x tributável (${ano})</h3>
+ <p>Faturamento bruto: <b>${brl(fat)}</b><br>DAS pagos: <b>${brl(dasPagos)}</b> · Despesas: <b>${brl(m.despesas||0)}</b><br>
+ Lucro líquido: <b>${brl(lucro)}</b><br>
+ Parcela isenta (${pctIsento}%): <b>${brl(isento)}</b><br>
+ Parcela tributável: <b>${brl(tributavel)}</b></p>
+ <p class="pequeno">${tributavel>60000?'⚠️ Passou de R$ 60 mil tributáveis: provavelmente precisa declarar IRPF.'
+ :'✅ Abaixo de R$ 60 mil tributáveis: pelo MEI, sem obrigação de IRPF (conferir outras rendas).'}</p></div>
+ <div><h3>📄 Fechamento anual</h3>
+ <p><b>DASN-SIMEI</b> — digita no portal:<br>Receita bruta total: <b>${brl(fat)}</b><br>
+ Teve funcionário: <b>${m.funcionario?'Sim':'Não'}</b></p>
+ <p><b>Espelho IRPF</b>:<br>Rendimentos isentos (lucro MEI): <b>${brl(isento)}</b><br>
+ Rendimentos tributáveis (MEI): <b>${brl(tributavel)}</b></p>
+ <p class="pequeno">Números de apoio — conferir com os informes antes de entregar qualquer declaração.</p></div>
+ </details>`}
+
 function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  const fat=faturamentoMei(ano),teto=110000,pct=Math.min(100,fat/teto*100);
  const pctIsento={servicos:32,comercio:8,transporte:16}[m.atividade]||32;
@@ -997,19 +1021,7 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
   <span><b>${brl(r.valor)}</b> <button class="btn fantasma" onclick="apagarReceitaMei('${r.id}')">🗑️</button></span></div>`).join('')}</div>
  <div class="card"><h3>📅 DAS mês a mês</h3>${linhasDas}
  <p class="pequeno">Lembretes de vencimento já estão ligados no chat (2 dias antes).</p></div>
- <div class="card"><h3>🧮 Lucro isento x tributável (${ano})</h3>
- <p>Faturamento bruto: <b>${brl(fat)}</b><br>DAS pagos: <b>${brl(dasPagos)}</b> · Despesas: <b>${brl(m.despesas||0)}</b><br>
- Lucro líquido: <b>${brl(lucro)}</b><br>
- Parcela isenta (${pctIsento}%): <b>${brl(isento)}</b><br>
- Parcela tributável: <b>${brl(tributavel)}</b></p>
- <p class="pequeno">${tributavel>60000?'⚠️ Passou de R$ 60 mil tributáveis: provavelmente precisa declarar IRPF.'
- :'✅ Abaixo de R$ 60 mil tributáveis: pelo MEI, sem obrigação de IRPF (conferir outras rendas).'}</p></div>
- <div class="card"><h3>📄 Fechamento anual</h3>
- <p><b>DASN-SIMEI</b> — digita no portal:<br>Receita bruta total: <b>${brl(fat)}</b><br>
- Teve funcionário: <b>${m.funcionario?'Sim':'Não'}</b></p>
- <p><b>Espelho IRPF</b>:<br>Rendimentos isentos (lucro MEI): <b>${brl(isento)}</b><br>
- Rendimentos tributáveis (MEI): <b>${brl(tributavel)}</b></p>
- <p class="pequeno">Números de apoio — conferir com os informes antes de entregar qualquer declaração.</p></div>`}
+`}
 
 function telaCodigos(){return `<div class="card"><h2>🔑 Códigos ${ajuda('codigos')}</h2>
  <p class="pequeno" style="text-align:center">Meu código da conta</p>
