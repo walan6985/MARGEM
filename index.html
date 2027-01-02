@@ -130,7 +130,7 @@ details.card summary{transition:opacity .15s ease}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v71';
+const VERSAO='margem-v72';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -845,6 +845,45 @@ function extraDoMes(mes){let entrou=0,gastou=0,guardou=0;
   if(t.kind==='entrada')entrou+=+t.valor;else gastou+=+t.valor}
  for(const p of poupancas())if(p.fonteId&&mesLanc(p)===mes)guardou+=+p.valor;
  return{entrou,gastou,guardou,sobrou:entrou-gastou-guardou}}
+
+function ciclosEmp(){const c=config().ciclosEmp;if(c&&c.length)return c;
+ return Array.from({length:6},(_,i)=>({n:i+1,valor:1000,parcela:360.26,parcelas:3,pagas:[false,false,false],ativo:i===0}))}
+async function salvarCiclosEmp(lista){await acao(async()=>{const c=porTipo('config')[0];
+ const dados=Object.assign({},config(),{ciclosEmp:lista});
+ if(c)await atualizarRegistro(c.id,dados);else await criarRegistro('config',dados)})}
+async function marcarParcelaEmp(ci,pi){const lista=ciclosEmp();lista[ci].pagas[pi]=!lista[ci].pagas[pi];
+ if(lista[ci].pagas.every(Boolean)&&lista[ci+1])lista[ci+1].ativo=true;
+ await salvarCiclosEmp(lista)}
+async function editarCicloEmp(ci){const lista=ciclosEmp();const c=lista[ci];
+ const v=prompt('Valor do ciclo '+(ci+1)+' (R$)',c.valor);if(v===null)return;
+ const p=prompt('Valor da parcela (R$)',c.parcela);if(p===null)return;
+ c.valor=parseFloat(String(v).replace(',','.'))||c.valor;
+ c.parcela=parseFloat(String(p).replace(',','.'))||c.parcela;
+ await salvarCiclosEmp(lista)}
+async function excluirCicloEmp(ci){if(!confirm('Excluir o ciclo '+(ci+1)+'?'))return;
+ const lista=ciclosEmp();lista.splice(ci,1);lista.forEach((c,i)=>c.n=i+1);
+ await salvarCiclosEmp(lista)}
+async function adicionarCicloEmp(){const lista=ciclosEmp();
+ lista.push({n:lista.length+1,valor:1000,parcela:360.26,parcelas:3,pagas:[false,false,false],ativo:false});
+ await salvarCiclosEmp(lista)}
+function cardCiclosEmp(){const lista=ciclosEmp();
+ const totalJuntar=lista.reduce((s,c)=>s+ +c.valor,0);
+ const totalPagar=lista.reduce((s,c)=>s+ +c.parcela*c.parcelas,0);
+ const concluidos=lista.filter(c=>c.pagas.every(Boolean)).length;
+ return `<details class="card" open><summary style="font-size:18px;font-weight:700;cursor:pointer">🔁 Ciclos de renda com empréstimo</summary>
+ <p class="pequeno">${lista.length} ciclos este ano · ${concluidos} concluído(s) · juntar ${dinheiro(totalJuntar)} · pagar ${dinheiro(totalPagar)} · custo ${dinheiro(totalPagar-totalJuntar)}</p>
+ ${lista.map((c,ci)=>{const feito=c.pagas.every(Boolean);
+  return `<div class="mov" style="align-items:flex-start"><div style="flex:1">
+   <b>Ciclo ${ci+1}</b> ${feito?'✅ concluído':c.ativo?'🟢 ativado':'⚪ aguardando'}<br>
+   <span class="pequeno">Pega ${dinheiro(c.valor)} · ${c.parcelas}x de ${dinheiro(c.parcela)}</span><br>
+   ${c.pagas.map((pg,pi)=>`<button class="chip ${pg?'sel':''}" onclick="marcarParcelaEmp(${ci},${pi})">${pg?'✅':'⬜'} ${pi+1}ª parcela</button>`).join(' ')}
+  </div><div style="display:flex;flex-direction:column;gap:4px">
+   <button class="chip" onclick="editarCicloEmp(${ci})">✏️ Editar</button>
+   <button class="chip" onclick="excluirCicloEmp(${ci})">🗑️ Excluir</button>
+  </div></div>`}).join('')}
+ <button class="btn fantasma" style="width:100%;margin-top:8px" onclick="adicionarCicloEmp()">+ Novo ciclo</button>
+ </details>`}
+
 function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia);
  const noC=noCiclo(mesSel);const mesesC=noC?mesesDoCiclo():[mesSel];
  const rotuloPeriodo=noC?'do ciclo '+rotuloCiclo():'de '+nomeMes(mesSel);
@@ -876,7 +915,7 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
  const fixoTotal=gf.reduce((s,t)=>s+ +t.valor,0),diarioTotal=gd.reduce((s,t)=>s+ +t.valor,0);
  const comp=totalAnt>0?Math.round((totalGasto-totalAnt)/totalAnt*100):null;
  const linhaHab=(r,v)=>`<div class="mov"><span style="flex:1">${r}</span><b>${v}</b></div>`;
- return `${seletorMes()}<div class="linha"><h2 style="margin:0">Estatísticas</h2>${ajuda('estatisticas')}</div>${estatisticaPJ()}
+ return `${seletorMes()}<div class="linha"><h2 style="margin:0">Estatísticas</h2>${ajuda('estatisticas')}</div>${estatisticaPJ()}${cardCiclosEmp()}
  <div class="card"><h2>📈 Hábitos e monitoramento</h2>
  ${linhaHab('Gasto total '+(noC?'do ciclo':'do mês'),dinheiro(totalGasto))}
  ${linhaHab('Média por dia ('+diasContados+' dias)',dinheiro(diasContados?totalGasto/diasContados:0))}
