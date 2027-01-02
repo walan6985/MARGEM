@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v37';
+const VERSAO='margem-v38';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -127,7 +127,12 @@ const brl=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const mesDe=data=>String(data||'').slice(0,7);
 const mesLanc=x=>x.mesGestao||mesDe(x.data);
-const mesGestaoAtual=()=>config().mesAberto||mesAtual();
+const cicloAtualCfg=()=>config().cicloInicio?{inicio:config().cicloInicio,atual:config().cicloAtual||config().cicloInicio}:null;
+const mesGestaoAtual=()=>{const c=cicloAtualCfg();return c?c.atual:(config().mesAberto||mesAtual())};
+function mesesDoCiclo(){const c=cicloAtualCfg();if(!c)return[];const out=[];let m=c.inicio;
+ while(m<=c.atual){out.push(m);m=somaMes(m,1)}return out}
+const noCiclo=mes=>mesesDoCiclo().includes(mes);
+const rotuloCiclo=()=>mesesDoCiclo().map(m=>'🔓 '+nomeMes(m)).join(' + ');
 const mesAtual=()=>hoje().slice(0,7);
 const nomeMes=m=>{const[a,mm]=m.split('-');return['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+mm-1]+'/'+a};
 function somaMes(m,n){const[a,mm]=m.split('-').map(Number);const d=new Date(a,mm-1+n,1);
@@ -263,7 +268,7 @@ function meuNome(){const m=membros.find(x=>x.user_id===(usuario&&usuario.id));
  return (m&&m.nome)||(usuario&&usuario.user_metadata&&usuario.user_metadata.nome)||
   primeiroNome(usuario&&usuario.email)||''}
 
-async function garantirFixosDoMes(){const mes=mesGestaoAtual();
+async function garantirFixosDoMes(){const c=cicloAtualCfg();const mes=c?c.inicio:mesGestaoAtual();
  const excluidos=new Set(porTipo('fixoExcluido').map(r=>r.dados.recorrenteId+'|'+r.dados.mesRef));
  const existentes=new Set(transacoes().filter(t=>t.recorrenteId).map(t=>t.recorrenteId+'|'+t.mesRef));
  for(const rec of recorrentes()){if(!rec.ativo)continue;
@@ -299,7 +304,7 @@ const debitoPoupanca=()=>Math.max(0,transacoes().filter(t=>t.origemPoupanca&&t.k
  .reduce((s,t)=>s+ +t.valor,0)-transacoes().filter(t=>t.origemPoupanca&&t.devolucao)
  .reduce((s,t)=>s+ +t.valor,0));
 const guardadoExtra=()=>poupancas().filter(p=>p.fonteId).reduce((s,p)=>s+ +p.valor,0);
-function doMes(mes){return transacoes().filter(t=>mesLanc(t)===mes)
+function doMes(mes){const meses=noCiclo(mes)?mesesDoCiclo():[mes];return transacoes().filter(t=>meses.includes(mesLanc(t)))
  .sort((a,b)=>(a.data<b.data?-1:a.data>b.data?1:(a.criadoEm<b.criadoEm?-1:1)))}
 function numeradas(mes){const cont={E:0,G:0,F:0,EF:0};
  return doMes(mes).map(t=>{const tipo=t.kind==='entrada'?(t.fixo?'EF':'E'):(t.fixo?'F':'G');
@@ -393,7 +398,7 @@ function navHTML(){const itens=[['inicio','🏠','Início'],['bancos','🏦','Ba
  return `<nav>${itens.map(([a,i,n])=>`<button class="${aba===a?'sel':''}" onclick="aba='${a}';render()"><span>${i}</span>${n}</button>`).join('')}</nav>`}
 function seletorMes(){return `<div class="linha" style="margin:6px 0">
  <button class="btn fantasma mini" onclick="mesSel=somaMes(mesSel,-1);render()">◀</button>
- <b style="flex:1;text-align:center;text-transform:capitalize">${nomeMes(mesSel)}</b>
+ <b style="flex:1;text-align:center;text-transform:capitalize">${noCiclo(mesSel)?'🔓 ':''}${nomeMes(mesSel)}</b>
  <button class="btn fantasma mini" onclick="mesSel=somaMes(mesSel,1);render()">▶</button></div>`}
 function linhaMov(t){const sinal=t.kind==='entrada'?'+':'−';
  const fonte=t.fonteId?fontes().find(f=>f.id===t.fonteId):null;
@@ -419,10 +424,11 @@ function telaInicio(){const lista=numeradas(mesSel);
  const cfg=config();
  const fixos=recorrentes().filter(r=>r.ativo);
  return `${seletorMes()}
- ${mesSel===mesGestaoAtual()?`<button class="btn fantasma" style="width:100%;margin:2px 0 10px" onclick="confirmarFecharMes()">🔒 Fechar ${nomeMes(mesGestaoAtual())}</button>`:''}
+ ${cicloAtualCfg()&&noCiclo(mesSel)?`<div class="card" style="text-align:center;padding:10px"><b>${rotuloCiclo()}</b><div class="pequeno">ciclo aberto — janeiro continua dezembro, nada fecha sozinho</div></div>`:''}
+ ${mesSel===mesGestaoAtual()||noCiclo(mesSel)?`<button class="btn fantasma" style="width:100%;margin:2px 0 10px" onclick="confirmarFecharMes()">🔒 ${cicloAtualCfg()?'Fechar o ciclo e começar um novo':'Fechar '+nomeMes(mesGestaoAtual())}</button>`:''}
  <div class="card"><div class="linha"><span class="pequeno">Saldo principal</span>${ajuda('inicio')}</div>
- <div class="saldo">${dinheiro(saldoPrincipalAte(mesSel))}</div>
- ${mesSel!==mesGestaoAtual()?`<div class="pequeno">fechamento de ${nomeMes(mesSel)}</div>`:''}
+ <div class="saldo">${dinheiro(saldoPrincipalAte(noCiclo(mesSel)?mesGestaoAtual():mesSel))}</div>
+ ${mesSel!==mesGestaoAtual()&&!noCiclo(mesSel)?`<div class="pequeno">fechamento de ${nomeMes(mesSel)}</div>`:''}
  ${nomeBanco(config().bancoSaldo)?`<div class="pequeno">🏦 está no banco: <b>${esc(nomeBanco(config().bancoSaldo))}</b></div>`:''}
  ${mesSel===mesGestaoAtual()&&debitoPoupanca()>0?`<div class="erro" style="margin:10px 0">⚠️ Débito com a poupança pra devolver
   <button class="btn ouro mini" style="margin-left:8px" onclick="abrirDevolverPoupanca()">Devolver</button></div>`:''}
@@ -444,7 +450,7 @@ function telaInicio(){const lista=numeradas(mesSel);
    <span class="valor ${r.kind==='entrada'?'pos':'neg'}">${dinheiro(r.valor)}</span>
    <button class="ajuda" onclick="excluirRecorrente('${r.id}')" aria-label="Excluir fixo">🗑</button></div>`).join('')}
  </details></div>`:''}
- <div class="card"><h2>Movimentos de ${nomeMes(mesSel)}${filtroTipo?' · '+({E:'ganhos diários',G:'gastos diários',F:'fixos',EF:'entradas fixas'}[filtroTipo]):''}</h2>
+ <div class="card"><h2>Movimentos ${noCiclo(mesSel)?'do ciclo '+rotuloCiclo():'de '+nomeMes(mesSel)}${filtroTipo?' · '+({E:'ganhos diários',G:'gastos diários',F:'fixos',EF:'entradas fixas'}[filtroTipo]):''}</h2>
  ${(()=>{const lf=filtroTipo?lista.filter(t=>t.tipoSelo===filtroTipo):lista;
   return lf.length?lf.slice().reverse().map(linhaMov).join('')
   :'<p class="pequeno">Nada disso neste mês.</p>'})()}
@@ -1028,17 +1034,25 @@ async function fecharMesAberto(){await acao(async()=>{
  aviso('Mês fechado ✓ Agora o app segue o mês do calendário.')}
 
 
-function confirmarFecharMes(){const atual=mesGestaoAtual(),prox=somaMes(atual,1);
- abrirFolha(`<h2>Vamos fechar esse mês?</h2>
- <p>Fecha <b>${nomeMes(atual)}</b> e abre <b>${nomeMes(prox)}</b>, gerando o salário e os gastos fixos do novo mês. Nada vira automático: só fecha quando tu tocar aqui.</p>
- <button class="btn" style="width:100%" onclick="executarFecharMes()">Sim, fechar ${nomeMes(atual)}</button>
+function confirmarFecharMes(){const atual=mesGestaoAtual(),prox=somaMes(atual,1),c=cicloAtualCfg();
+ abrirFolha(`<h2>Vamos fechar ${c?'o ciclo':'esse mês'}?</h2>
+ <p>Fecha <b>${c?rotuloCiclo():nomeMes(atual)}</b> e começa um <b>novo ciclo em ${nomeMes(prox)}</b>, gerando o salário e os gastos fixos do novo ciclo. Nada vira automático: só fecha quando tu tocar aqui.</p>
+ <button class="btn" style="width:100%" onclick="executarFecharMes()">Sim, fechar e começar ${nomeMes(prox)}</button>
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Não, ainda não</button>`)}
 async function executarFecharMes(){const prox=somaMes(mesGestaoAtual(),1);
- await acao(async()=>{await salvarMesAberto(prox);mesSel=prox;
-  await garantirFixosDoMes();fecharFolha()});
- aviso('Pronto ✓ '+nomeMes(prox)+' aberto, com os fixos gerados.')}
-function verificarPopupFecharMes(){if(!usuario||!conta||!config().mesAberto)return;
- const aberto=config().mesAberto;
+ await acao(async()=>{const dados=Object.assign({},config(),{mesAberto:prox,cicloInicio:'',cicloAtual:''});
+  const c=porTipo('config')[0];
+  if(c)await atualizarRegistro(c.id,dados);else await criarRegistro('config',dados);
+  mesSel=prox;await garantirFixosDoMes();fecharFolha()});
+ aviso('Pronto ✓ Novo ciclo em '+nomeMes(prox)+', com os fixos gerados.')}
+async function executarAbrirCiclo(){const inicio=config().mesAberto||somaMes(mesAtual(),-1);
+ await acao(async()=>{const dados=Object.assign({},config(),{mesAberto:'',cicloInicio:inicio,cicloAtual:mesAtual()});
+  const c=porTipo('config')[0];
+  if(c)await atualizarRegistro(c.id,dados);else await criarRegistro('config',dados);
+  mesSel=mesAtual();await garantirFixosDoMes();fecharFolha()});
+ aviso('Pronto ✓ Ciclo aberto: '+rotuloCiclo()+'. Janeiro continua dezembro.')}
+function verificarPopupFecharMes(){if(!usuario||!conta||(!config().mesAberto&&!cicloAtualCfg()))return;
+ const aberto=mesGestaoAtual();
  const d=new Date();const ultimoDia=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
  const devePerguntar=aberto<mesAtual()||(aberto===mesAtual()&&d.getDate()===ultimoDia);
  if(!devePerguntar)return;
@@ -1054,6 +1068,8 @@ function abrirAjustarMes(){abrirFolha(`<h2>🗓️ Ajustar mês</h2>
  <p class="pequeno">O salário chegou no fim do mês e o mês não fechou? Mantém ele aberto: tudo continua contando nele, com a data original, e o app não gera salário/gastos novos no mês do calendário.</p>
  <label>Mês aberto</label><select id="ajAberto">${opcoesMes(config().mesAberto||somaMes(mesAtual(),-1))}</select>
  <button class="btn" style="width:100%" onclick="conferirManterAberto()">Manter esse mês aberto</button>
+ <button class="btn ouro" style="width:100%;margin-top:9px" onclick="executarAbrirCiclo()">🔓 Abrir ciclo: mês aberto + mês atual juntos</button>
+ <p class="pequeno">Os dois meses ficam com cadeado aberto, janeiro continua dezembro num ciclo só. Quando fechar o ciclo, começa um novo.</p>
  ${config().mesAberto?`<button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharMesAberto()">Fechar ${nomeMes(config().mesAberto)} e voltar ao mês do calendário</button>`:''}
  </div>
  <p class="pequeno">Começou a anotar num mês, mas vale pra outro? Move os lançamentos daqui pra lá mantendo a data original de cada gasto — só muda o mês em que ele conta. Fixo que já existe no mês novo não duplica.</p>
