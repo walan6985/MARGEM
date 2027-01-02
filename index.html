@@ -119,13 +119,14 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v33';
+const VERSAO='margem-v34';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 const brl=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const mesDe=data=>String(data||'').slice(0,7);
+const mesLanc=x=>x.mesGestao||mesDe(x.data);
 const mesAtual=()=>hoje().slice(0,7);
 const nomeMes=m=>{const[a,mm]=m.split('-');return['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+mm-1]+'/'+a};
 function somaMes(m,n){const[a,mm]=m.split('-').map(Number);const d=new Date(a,mm-1+n,1);
@@ -280,9 +281,9 @@ function saldoPrincipal(){let s=0;
  return s}
 function saldoPrincipalAte(mes){let s=0;
  for(const t of transacoes()){if(t.fonteId||t.origemPoupanca)continue;
-  if(mesDe(t.data)>mes)continue;
+  if(mesLanc(t)>mes)continue;
   s+=t.kind==='entrada'?+t.valor:-t.valor}
- for(const p of poupancas())if(!p.fonteId&&mesDe(p.data)<=mes)s-=+p.valor;
+ for(const p of poupancas())if(!p.fonteId&&mesLanc(p)<=mes)s-=+p.valor;
  return s}
 function saldoFonte(f){let s=+f.saldoInicial||0;
  for(const t of transacoes()){if(t.fonteId!==f.id)continue;
@@ -296,7 +297,7 @@ const debitoPoupanca=()=>Math.max(0,transacoes().filter(t=>t.origemPoupanca&&t.k
  .reduce((s,t)=>s+ +t.valor,0)-transacoes().filter(t=>t.origemPoupanca&&t.devolucao)
  .reduce((s,t)=>s+ +t.valor,0));
 const guardadoExtra=()=>poupancas().filter(p=>p.fonteId).reduce((s,p)=>s+ +p.valor,0);
-function doMes(mes){return transacoes().filter(t=>mesDe(t.data)===mes)
+function doMes(mes){return transacoes().filter(t=>mesLanc(t)===mes)
  .sort((a,b)=>(a.data<b.data?-1:a.data>b.data?1:(a.criadoEm<b.criadoEm?-1:1)))}
 function numeradas(mes){const cont={E:0,G:0,F:0,EF:0};
  return doMes(mes).map(t=>{const tipo=t.kind==='entrada'?(t.fixo?'EF':'E'):(t.fixo?'F':'G');
@@ -653,7 +654,7 @@ async function salvarFonte(){const nome=($('fNome').value||'').trim();
  await acao(async()=>{await criarRegistro('fonte',{nome,saldoInicial})})}
 
 function abrirPoupar(fontePre){const lista=fontes();const cfg=config();
- const guardadoMes=poupancas().filter(p=>mesDe(p.data)===mesSel).reduce((s,p)=>s+ +p.valor,0);
+ const guardadoMes=poupancas().filter(p=>mesLanc(p)===mesSel).reduce((s,p)=>s+ +p.valor,0);
  const pctMes=cfg.guardarMes>0?Math.min(100,guardadoMes/cfg.guardarMes*100):0;
  abrirFolha(`<h2>🔒 Poupar ${ajuda('meta')}</h2>
  <div class="pequeno">Guardado: <b>${olhoAberto?pctMeta(cfg.alvo>0?totalGuardado()/cfg.alvo*100:0):'***%'} da meta</b></div>
@@ -784,9 +785,9 @@ function extraDoMes(mes){let entrou=0,gastou=0,guardou=0;
  for(const f of fontes()){const d=f.criado_em?new Date(f.criado_em):null;
   const mf=d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):null;
   if((f.mesEntrada||mf)===mes)entrou+=+f.saldoInicial||0}
- for(const t of transacoes()){if(!t.fonteId||mesDe(t.data)!==mes)continue;
+ for(const t of transacoes()){if(!t.fonteId||mesLanc(t)!==mes)continue;
   if(t.kind==='entrada')entrou+=+t.valor;else gastou+=+t.valor}
- for(const p of poupancas())if(p.fonteId&&mesDe(p.data)===mes)guardou+=+p.valor;
+ for(const p of poupancas())if(p.fonteId&&mesLanc(p)===mes)guardou+=+p.valor;
  return{entrou,gastou,guardou,sobrou:entrou-gastou-guardou}}
 function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia);
  const gd=lista.filter(t=>t.kind==='saida'&&!t.fixo);
@@ -812,7 +813,7 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
  const porDia=new Map();gastos.forEach(t=>porDia.set(t.data,(porDia.get(t.data)||0)+ +t.valor));
  const maiorDia=[...porDia.entries()].sort((a,b)=>b[1]-a[1])[0];
  const nG=gastos.filter(t=>!t.fixo).length,nGant=ant.filter(t=>!t.fixo).length;
- const guardadoMes=poupancas().filter(p=>mesDe(p.data)===mesSel).reduce((s,p)=>s+ +p.valor,0);
+ const guardadoMes=poupancas().filter(p=>mesLanc(p)===mesSel).reduce((s,p)=>s+ +p.valor,0);
  const fixoTotal=gf.reduce((s,t)=>s+ +t.valor,0),diarioTotal=gd.reduce((s,t)=>s+ +t.valor,0);
  const comp=totalAnt>0?Math.round((totalGasto-totalAnt)/totalAnt*100):null;
  const linhaHab=(r,v)=>`<div class="mov"><span style="flex:1">${r}</span><b>${v}</b></div>`;
@@ -830,7 +831,7 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
  <h2 style="margin-top:14px">Últimos 6 meses</h2>
  ${(()=>{const linhas=[5,4,3,2,1,0].map(n=>{const m=somaMes(mesSel,-n);
    const g=doMes(m).filter(t=>!t.transferencia&&t.kind==='saida').reduce((s,t)=>s+ +t.valor,0);
-   const gu=poupancas().filter(p=>mesDe(p.data)===m).reduce((s,p)=>s+ +p.valor,0);
+   const gu=poupancas().filter(p=>mesLanc(p)===m).reduce((s,p)=>s+ +p.valor,0);
    return{m,g,gu}}).filter(x=>x.g||x.gu);
   return linhas.length?linhas.map(x=>`<div class="mov"><span style="flex:1;text-transform:capitalize">${nomeMes(x.m)}</span>
    <span class="pequeno">gastou ${dinheiro(x.g)} · guardou ${dinheiro(x.gu)}</span></div>`).join('')
@@ -952,22 +953,47 @@ async function instalarApp(){if(!instalarEvento)return;
  instalarEvento.prompt();await instalarEvento.userChoice;instalarEvento=null;render()}
 
 
+
+function itensRestaurar(){return registros.filter(r=>{
+ if(r.tipo!=='transacao'&&r.tipo!=='poupanca')return false;
+ if(r.dados.mesGestao||!r.criado_em||!r.dados.data)return false;
+ const d=new Date(r.criado_em);
+ const mc=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+ return mc!==mesDe(r.dados.data)})}
+function conferirRestaurarDatas(){const itens=itensRestaurar();
+ if(!itens.length){aviso('Nenhuma data pra restaurar. Tá tudo com a data original ✓');return}
+ abrirFolha(`<h2>Voltar datas originais?</h2>
+ <p><b>${itens.length} lançamento(s)</b> foram criados num mês e estão com data de outro. A data volta pra original e eles continuam contando no mês em que estão agora.</p>
+ <button class="btn" style="width:100%" onclick="executarRestaurarDatas()">Voltar datas</button>
+ <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
+async function executarRestaurarDatas(){await acao(async()=>{
+ for(const r of itensRestaurar()){const d=new Date(r.criado_em);
+  const mc=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  const[a,mm]=mc.split('-').map(Number);const ultimo=new Date(a,mm,0).getDate();
+  const dia=Math.min(+String(r.dados.data).slice(8,10)||1,ultimo);
+  await atualizarRegistro(r.id,Object.assign({},r.dados,
+   {data:mc+'-'+String(dia).padStart(2,'0'),mesGestao:mesDe(r.dados.data)}))}
+ fecharFolha()});
+ aviso('Pronto ✓ Datas originais restauradas, contando no mesmo mês.')}
+
 function opcoesMes(sel){let h='';for(let n=-12;n<=2;n++){const m=somaMes(mesAtual(),n);
  h+=`<option value="${m}" ${m===sel?'selected':''}>${nomeMes(m)}</option>`}return h}
 function abrirAjustarMes(){abrirFolha(`<h2>🗓️ Ajustar mês</h2>
- <p class="pequeno">Começou a anotar num mês, mas vale pra outro? Move os lançamentos daqui pra lá. O dia fica o mesmo, e fixo que já existe no mês novo não duplica.</p>
+ <p class="pequeno">Começou a anotar num mês, mas vale pra outro? Move os lançamentos daqui pra lá mantendo a data original de cada gasto — só muda o mês em que ele conta. Fixo que já existe no mês novo não duplica.</p>
  <label>Mover lançamentos de</label><select id="ajDe">${opcoesMes(somaMes(mesAtual(),-1))}</select>
  <label>Para</label><select id="ajPara">${opcoesMes(mesAtual())}</select>
  <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:10px 0">
  <input type="checkbox" id="ajSubstituir" style="width:20px;height:20px;flex:none">
  <span>O mês de destino <b>não</b> tem salário nem gastos novos: apaga os fixos que o app gerou lá e move tudo do mês de origem.</span></label>
  <button class="btn" style="width:100%" onclick="conferirAjustarMes()">Conferir</button>
+ <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="conferirRestaurarDatas()">↩️ Voltar datas originais</button>
+ <p class="pequeno">Pra lançamento que foi movido e a data mudou: volta a data pro mês em que foi criado, continuando a contar no mês atual dele.</p>
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
 function itensAjuste(de,para,substituir){
  const jaTem=new Set(transacoes().filter(t=>t.recorrenteId&&t.mesRef===para).map(t=>t.recorrenteId));
- const lanc=registros.filter(r=>(r.tipo==='transacao'||r.tipo==='poupanca')&&mesDe(r.dados.data)===de
+ const lanc=registros.filter(r=>(r.tipo==='transacao'||r.tipo==='poupanca')&&mesLanc(r.dados)===de
   &&(substituir||!(r.dados.recorrenteId&&jaTem.has(r.dados.recorrenteId))));
- const pulados=substituir?0:registros.filter(r=>r.tipo==='transacao'&&mesDe(r.dados.data)===de
+ const pulados=substituir?0:registros.filter(r=>r.tipo==='transacao'&&mesLanc(r.dados)===de
   &&r.dados.recorrenteId&&jaTem.has(r.dados.recorrenteId)).length;
  const gerados=substituir?registros.filter(r=>r.tipo==='transacao'&&r.dados.recorrenteId&&r.dados.mesRef===para):[];
  const fts=fontes().filter(f=>{const d=f.criado_em?new Date(f.criado_em):null;
@@ -990,9 +1016,8 @@ async function executarAjustarMes(de,para,substituir){await acao(async()=>{
  for(const r of gerados){await criarRegistro('fixoExcluido',{recorrenteId:r.dados.recorrenteId,mesRef:para});
   await apagarRegistro(r.id)}
  const[a,mm]=para.split('-').map(Number);const ultimo=new Date(a,mm,0).getDate();
- for(const r of lanc){const dia=Math.min(+String(r.dados.data).slice(8,10)||1,ultimo);
-  const dados=Object.assign({},r.dados,{data:para+'-'+String(dia).padStart(2,'0')});
-  if(dados.mesRef===de)dados.mesRef=para;
+ for(const r of lanc){const dados=Object.assign({},r.dados,{mesGestao:para});
+  if(dados.recorrenteId)dados.mesRef=para;
   await atualizarRegistro(r.id,dados)}
  for(const f of fts){const r=registros.find(x=>x.id===f.id);
   await atualizarRegistro(f.id,Object.assign({},r.dados,{mesEntrada:para}))}
