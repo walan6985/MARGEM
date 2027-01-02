@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v44';
+const VERSAO='margem-v45';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -394,7 +394,7 @@ function cabecalho(){return `<header><div class="logo">Margem<b>.</b></div>
  <button class="icone" onclick="olhoAberto=!olhoAberto;localStorage.setItem('margem-olho',olhoAberto?'1':'0');render()" aria-label="Mostrar ou ocultar saldos">${olhoAberto?'👁️':'🙈'}</button>
  <button class="icone" onclick="aba='config';render()" aria-label="Configurações">⚙️</button></header>`}
 function navHTML(){const itens=[['inicio','🏠','Início'],['bancos','🏦','Bancos'],['fontes','💙','Fontes'],
- ['planejar','🛒','Planejar'],['estatisticas','📊','Estatísticas'],['meta','🎯','Meta'],['mei','🧾','MEI'],['codigos','🔑','Códigos']];
+ ['planejar','🛒','Planejar'],['estatisticas','📊','Estatísticas'],['meta','🎯','Meta'],['mei','🧾','PJ'],['codigos','🔑','Códigos']];
  return `<nav>${itens.map(([a,i,n])=>`<button class="${aba===a?'sel':''}" onclick="aba='${a}';render()"><span>${i}</span>${n}</button>`).join('')}</nav>`}
 function seletorMes(){return `<div class="linha" style="margin:6px 0">
  <button class="btn fantasma mini" onclick="mesSel=somaMes(mesSel,-1);render()">◀</button>
@@ -977,7 +977,7 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
   return `<div class="linha" style="justify-content:space-between"><span>DAS ${meses[+mm-1]}/${aa} <span class="pequeno">(vence ${String(venc.getDate()).padStart(2,'0')}/${String(venc.getMonth()+1).padStart(2,'0')})</span></span>
   <span>${st} <button class="btn fantasma" onclick="alternarDas('${chave}')">${m.das[chave]&&m.das[chave].pago?'Desmarcar':'Marcar pago'}</button></span></div>`}).join('');
  const entradas=transacoes().filter(t=>t.kind==='entrada').slice(-15).reverse();
- return `<div class="card"><h2>🧾 Meu Negócio (MEI)</h2>
+ return `<div class="card"><h2>🧾 PJ — Meu Negócio (MEI)</h2>
  <p class="pequeno">Separa o dinheiro do MEI do pessoal: marca as entradas que são do negócio e o app soma o faturamento do ano pra DASN e pro IRPF.</p>
  <h3>Termômetro do teto ${ano}</h3>
  <p><b>${brl(fat)}</b> de ${brl(teto)} (${pct.toFixed(1).replace('.',',')}%)</p>
