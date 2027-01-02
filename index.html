@@ -111,7 +111,10 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
  @keyframes ondaVoz{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.85);opacity:0}}
  .entrar-voz.aceso{background:#22c55e;color:#fff;box-shadow:0 0 45px rgba(34,197,94,.9)}
  .entrar-voz.aceso::before,.entrar-voz.aceso::after{border-color:rgba(34,197,94,.9)}
-.segurar{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+*{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+input,textarea,select{user-select:text;-webkit-user-select:text}
+.lixeira{display:none!important}
+.lixeira.mostra{display:inline-flex!important}
 </style>
 </head>
 <body>
@@ -120,7 +123,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v58';
+const VERSAO='margem-v59';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -408,7 +411,7 @@ function linhaMov(t){const sinal=t.kind==='entrada'?'+':'−';
  <div class="pequeno">${dataBR(t.data)}${fonte?' · saiu da fonte '+esc(fonte.nome):''}${t.origemPoupanca?' · da poupança':''}
  ${t.quem?' · <span class="nomezinho'+(/priscila|rosa/i.test(t.quem)?' rosa':'')+'">'+esc(primeiroNome(t.quem))+'</span>':''}</div></div>
  <span class="valor ${t.kind==='entrada'?'pos':'neg'}">${sinal} ${dinheiro(t.valor)}</span>
- <button class="ajuda" onclick="event.stopPropagation();excluirMov('${t.id}')" aria-label="Excluir">🗑</button></div>`}
+ <button class="ajuda lixeira" onclick="event.stopPropagation();excluirMov('${t.id}')" aria-label="Excluir">🗑</button></div>`}
 function detalhesMov(id){const t=transacoes().find(x=>x.id===id);if(!t)return;
  const fonte=t.fonteId?fontes().find(f=>f.id===t.fonteId):null;
  abrirFolha(`<h2>${esc(t.setor||'Sem setor')}</h2>
@@ -449,7 +452,7 @@ function telaInicio(){const lista=numeradas(mesSel);
   ${fixos.map(r=>`<div class="mov"><span class="selo ${r.kind==='entrada'?'EF':'F'}">${r.kind==='entrada'?'EF':'F'}</span>
    <div style="flex:1"><b>${esc(r.setor)}</b><div class="pequeno">todo dia ${r.dia}</div></div>
    <span class="valor ${r.kind==='entrada'?'pos':'neg'}">${dinheiro(r.valor)}</span>
-   <button class="ajuda" onclick="excluirRecorrente('${r.id}')" aria-label="Excluir fixo">🗑</button></div>`).join('')}
+   <button class="ajuda lixeira" onclick="excluirRecorrente('${r.id}')" aria-label="Excluir fixo">🗑</button></div>`).join('')}
  </details></div>`:''}
  <div class="card"><h2>Movimentos ${noCiclo(mesSel)?'do ciclo '+rotuloCiclo():'de '+nomeMes(mesSel)}${filtroTipo?' · '+({E:'ganhos diários',G:'gastos diários',F:'fixos',EF:'entradas fixas'}[filtroTipo]):''}</h2>
  ${(()=>{const lf=filtroTipo?lista.filter(t=>t.tipoSelo===filtroTipo):lista;
@@ -469,7 +472,7 @@ function telaBancos(){const cfg=config();
   ${+b.saldo?`<div class="pequeno">ajuste manual: ${dinheiro(b.saldo)}</div>`:''}</div>
   <span class="valor">${dinheiro(saldoBanco(b))}</span>
   <button class="ajuda" onclick="editarBanco('${b.id}')">✏️</button>
-  <button class="ajuda" onclick="excluirRegistroConfirm('${b.id}','banco')">🗑</button></div>`).join('')||'<p class="pequeno">Nenhum banco anotado.</p>'}
+  <button class="ajuda lixeira" onclick="excluirRegistroConfirm('${b.id}','banco')">🗑</button></div>`).join('')||'<p class="pequeno">Nenhum banco anotado.</p>'}
  <button class="btn fantasma mini" onclick="editarBanco()">+ Novo banco</button>
  ${!bancos().some(b=>norm(b.nome)==='picpay')?`<button class="btn fantasma mini" onclick="acao(async()=>{await criarRegistro('banco',{nome:'PicPay',saldo:0})})">+ PicPay</button>`:''}
  </div>
@@ -615,7 +618,7 @@ function telaFontes(){const lista=fontes();
    <button class="btn verde mini" onclick="abrirLancamento('entrada','${f.id}')">+ Entrada nela</button>
    <button class="btn vermelho mini" onclick="abrirLancamento('saida','${f.id}')">− Gastar dela</button>
    <button class="btn ouro mini" onclick="abrirPoupar('${f.id}')">🔒 Poupar</button>
-   <button class="btn fantasma mini" onclick="excluirRegistroConfirm('${f.id}','fonte')">🗑</button>
+   <button class="btn fantasma mini lixeira" onclick="excluirRegistroConfirm('${f.id}','fonte')">🗑 Excluir</button>
   </div></div>`).join('')}
  <div class="card"><h2>+ Nova fonte</h2>
  <label>Nome da fonte</label><input id="fNome" placeholder="Ex.: Afiliado, bico, venda">
@@ -709,7 +712,7 @@ function telaPlanejar(){const pessoas=pessoasPlanejar();const cats=categoriasPla
   <span class="valor">${dinheiro(p.valor)}</span>
   ${p.status==='pendente'?`<button class="btn fantasma mini" onclick="simularPlanejado('${p.id}')">Simular</button>
   <button class="btn verde mini" onclick="aprovarPlanejado('${p.id}')">Aprovar</button>`:''}
-  <button class="ajuda" onclick="excluirRegistroConfirm('${p.id}','planejado')">🗑</button></div>`).join('')
+  <button class="ajuda lixeira" onclick="excluirRegistroConfirm('${p.id}','planejado')">🗑</button></div>`).join('')
   ||'<p class="pequeno">Nada planejado aqui ainda.</p>'}
  </div>
  <div class="card"><h2>+ Anotar gasto futuro</h2>
@@ -923,7 +926,7 @@ function telaMeta(){const cfg=config();const guardado=totalGuardado();
  ${poupancas().slice().reverse().map(p=>`<div class="mov"><div style="flex:1">
   <b>${dinheiro(p.valor)}</b><div class="pequeno">${dataBR(p.data)} · ${p.fonteId?'renda extra':'saldo principal'}
   ${p.quem?' · <span class="nomezinho">'+esc(primeiroNome(p.quem))+'</span>':''}</div></div>
-  <button class="ajuda" onclick="excluirRegistroConfirm('${p.id}','guardado')">🗑</button></div>`).join('')
+  <button class="ajuda lixeira" onclick="excluirRegistroConfirm('${p.id}','guardado')">🗑</button></div>`).join('')
   ||'<p class="pequeno">Nada guardado ainda. Guardar primeiro, gastar o resto 💪</p>'}
  </div>`}
 async function salvarConfig(){const dados=Object.assign({},config(),{alvo:lerValor('mAlvo')||500000,
@@ -952,7 +955,7 @@ async function adicionarReceitaMei(){const valor=lerValor('meiValor');if(!valor)
  desc:document.getElementById('meiDesc').value||'Receita MEI',
  tipo:'servicos',nota:'sem'}];
  await salvarMei(m);aviso('Receita MEI lançada ✓')}
-async function apagarReceitaMei(id){const m=meiCfg();m.receitas=m.receitas.filter(r=>r.id!==id);await salvarMei(m)}
+async function apagarReceitaMei(id){if(!confirm('Excluir essa receita?'))return;const m=meiCfg();m.receitas=m.receitas.filter(r=>r.id!==id);await salvarMei(m)}
 async function alternarDas(chave){const m=meiCfg();const atual=m.das[chave];
  if(atual&&atual.pago){if(!confirm('Desmarcar o DAS de '+chave+' como pago?'))return;m.das[chave]={pago:false}}
  else{const v=prompt('Valor pago do DAS de '+chave+' (R$):','86,05');if(v===null)return;
@@ -997,7 +1000,17 @@ function proximoDas(){const m=meiCfg();const ano=new Date().getFullYear();
   const cor=dias<=7?'vermelho':dias<=15?'amarelo':'verde';
   return{chave,rotulo:'DAS '+meses[+mm-1]+'/'+aa,venc,dias,cor}}
  return null}
-let dasTimer=null;
+let dasTimer=null,lixTimer=null,lixSegurou=false;
+document.addEventListener('pointerdown',e=>{
+ const alvo=e.target.closest('.mov,.card');if(!alvo)return;
+ const lix=alvo.querySelector(':scope .lixeira');if(!lix)return;
+ lixTimer=setTimeout(()=>{lixSegurou=true;lix.classList.add('mostra')},600)});
+document.addEventListener('pointerup',()=>clearTimeout(lixTimer));
+document.addEventListener('pointercancel',()=>clearTimeout(lixTimer));
+document.addEventListener('click',e=>{
+ if(lixSegurou){lixSegurou=false;e.preventDefault();e.stopPropagation();return}
+ document.querySelectorAll('.lixeira.mostra').forEach(b=>{
+  if(!b.contains(e.target))b.classList.remove('mostra')})},true);
 document.addEventListener('pointerdown',e=>{
  document.querySelectorAll('.adiantarDas,.detalhesDas').forEach(b=>{
   if(b.style.display!=='none'&&!b.parentElement.contains(e.target))b.style.display='none'})});
@@ -1019,13 +1032,13 @@ function arquivoDasPagas(){const m=meiCfg();
  const pagas=Object.entries(m.das).filter(([,v])=>v.pago).sort();
  if(!pagas.length)return `<div class="card"><h3>🗂️ DAS pagas</h3><p class="pequeno">Nenhuma DAS paga ainda. Quando pagar e marcar, ela fica arquivada aqui.</p></div>`;
  return `<div class="card"><h3>🗂️ DAS pagas</h3>
- <p class="pequeno">Segura o dedo numa DAS pra mostrar os detalhes e o comprovante.</p>
+ <p class="pequeno">Toca numa DAS pra mostrar os detalhes e o comprovante.</p>
  ${pagas.map(([chave,v])=>`<div style="border:1px solid #ffffff22;border-radius:12px;padding:10px;margin:8px 0"
-   class="segurar" onpointerdown="segurarDasPaga(this)" onpointerup="soltarDasPaga()" onpointerleave="soltarDasPaga()">
+   onclick="this.querySelector('.detalhesDas').style.display='block'">
   <div class="linha" style="justify-content:space-between"><span>✅ <b>${rotuloDas(chave)}</b></span><b>${brl(v.valor||0)}</b></div>
   <button class="btn fantasma detalhesDas" style="width:auto;display:none;margin:6px auto 0;padding:4px 14px;font-size:13px;opacity:.75" onclick="detalhesDas('${chave}')">Mostrar detalhes</button>
  </div>`).join('')}
- <button class="btn ouro" style="width:100%" onclick="exportarDasPagas()">📄 Exportar todas (documento)</button></div>`}
+ <button class="btn fantasma mini" style="display:block;margin:8px auto 0;padding:4px 14px;font-size:13px;opacity:.8" onclick="exportarDasPagas()">📄 Exportar todas</button></div>`}
 function detalhesDas(chave){const m=meiCfg();const v=m.das[chave]||{};
  const[aa,mm]=chave.split('-');const venc=new Date(+aa,+mm,20);
  abrirFolha(`<h2>✅ ${rotuloDas(chave)}</h2>
@@ -1079,11 +1092,11 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  const pd=proximoDas();
  const cores={verde:['🟢','#37d67a','sem pressa'],amarelo:['🟡','#f2c14e','faltam 15 dias ou menos'],vermelho:['🔴','#ff5a5a','faltam 7 dias ou menos']};
  const linhasDas=pd?`<div style="border:2px solid ${cores[pd.cor][1]};border-radius:14px;padding:12px"
-  class="segurar" onpointerdown="segurarDas(this)" onpointerup="soltarDas()" onpointerleave="soltarDas()">
+  onclick="this.querySelector('.adiantarDas').style.display='inline-block'">
   <div class="linha" style="justify-content:space-between"><span><b>${pd.rotulo}</b>
   <span class="pequeno">(vence ${String(pd.venc.getDate()).padStart(2,'0')}/${String(pd.venc.getMonth()+1).padStart(2,'0')})</span></span>
   <span>${cores[pd.cor][0]} ${pd.dias<0?'Atrasado há '+Math.abs(pd.dias)+' dia(s)':'faltam '+pd.dias+' dia(s)'}</span></div>
-  <p class="pequeno">${cores[pd.cor][2]}${pd.cor==='verde'?' — segura o dedo aqui pra adiantar':''}</p>
+  <p class="pequeno">${cores[pd.cor][2]}${pd.cor==='verde'?' — toca aqui pra adiantar':''}</p>
   <button class="btn" style="width:100%;display:${pd.cor==='verde'?'none':'block'}" onclick="alternarDas('${pd.chave}')">Marcar pago</button>
   <button class="btn fantasma adiantarDas" style="width:auto;display:none;margin:6px auto 0;padding:4px 14px;font-size:13px;opacity:.75" onclick="alternarDas('${pd.chave}')">Adiantar DAS — marcar pago</button>
  </div>`:'<p>✅ Todos os DAS do ano pagos.</p>';
@@ -1101,7 +1114,7 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  <button class="btn" style="width:100%" onclick="adicionarReceitaMei()">Lançar receita MEI</button>
  ${m.receitas.slice(-8).reverse().map(r=>`<div class="linha" style="justify-content:space-between">
   <span>${esc(r.desc)} <span class="pequeno">${r.data} </span></span>
-  <span><b>${brl(r.valor)}</b> <button class="btn fantasma" onclick="apagarReceitaMei('${r.id}')">🗑️</button></span></div>`).join('')}</div>
+  <span><b>${brl(r.valor)}</b> <button class="btn fantasma lixeira" onclick="apagarReceitaMei('${r.id}')">🗑️</button></span></div>`).join('')}</div>
  <div class="card"><h3>📅 DAS do mês</h3>${linhasDas}
  <p class="pequeno">Lembretes de vencimento já estão ligados no chat (2 dias antes).</p></div>
  ${arquivoDasPagas()}`}
