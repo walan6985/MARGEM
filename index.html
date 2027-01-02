@@ -122,6 +122,16 @@ button:active{transform:scale(.97)}
 details.card summary{transition:opacity .15s ease}
 .mov{transition:background .15s ease}
 .folha .caixa{animation:surgir .25s ease both}
+.pop-fundo{position:fixed;inset:0;z-index:50;background:rgba(5,2,15,.55);display:flex;align-items:center;justify-content:center;padding:18px;opacity:0;transition:opacity .22s ease}
+.pop-fundo.aberto{opacity:1}
+.pop-caixa{background:var(--bg2);color:var(--text);width:100%;max-width:440px;border-radius:20px;padding:18px;border:1px solid var(--borda);transform:translateY(14px) scale(.96);opacity:0;transition:transform .25s cubic-bezier(.2,.9,.3,1.2),opacity .2s ease}
+.pop-fundo.aberto .pop-caixa{transform:none;opacity:1}
+body.claro .pop-caixa{background:#fff}
+.pop-grade{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.pop-card{background:var(--card);border:1px solid var(--borda);border-radius:16px;padding:16px 10px;text-align:center;font-weight:700;cursor:pointer;color:var(--text);font-size:15px;transition:transform .15s ease,border-color .15s ease}
+.pop-card:active{transform:scale(.96)}
+.pop-card.destaque{grid-column:1/-1;border-color:var(--roxo)}
+.cardzinho{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:13px 15px;margin:7px 0;font-weight:700;cursor:pointer;color:var(--text);font-size:15px}
 </style>
 </head>
 <body>
@@ -130,7 +140,7 @@ details.card summary{transition:opacity .15s ease}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v76';
+const VERSAO='margem-v77';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -723,8 +733,8 @@ function telaPlanejar(){const pessoas=pessoasPlanejar();const cats=categoriasPla
   onclick="filtroPessoa='${esc(p).replace(/'/g,"\\'")}';render()">${esc(p)}</button>`).join('')}
  <button class="chip" onclick="adicionarPessoa()">+ Novo integrante</button></div>
  <p class="pequeno">Pendente total: <b>${dinheiro(pendentes.reduce((s,p)=>s+ +p.valor,0))}</b> · simular não desconta nada</p>
- <button class="btn" style="width:100%;margin:6px 0" onclick="simularTodos()">🧮 Simular todos</button>
- <div class="chips">${pessoas.filter(p=>pendentes.some(x=>x.pessoa===p)).map(p=>`<button class="chip" onclick="simularPessoa('${esc(p).replace(/'/g,"\\'")}')">🧮 Simular só ${esc(p)}</button>`).join('')}</div>
+ <button class="cardzinho" onclick="popupSimular()">🧮 Simular</button>
+ <button class="cardzinho" onclick="popupGerenciar()">⚙️ Gerenciar</button>
  ${lista.map(p=>`<div class="mov" style="flex-wrap:wrap;cursor:pointer" onclick="window._plAberto=window._plAberto==='${p.id}'?null:'${p.id}';render()"><div style="flex:1;min-width:0">
    <b>${esc(p.descricao||p.categoria)}</b>
    <div class="pequeno">${esc(p.pessoa)} · ${esc(p.categoria)}${p.quem?' · <span class="nomezinho">'+esc(primeiroNome(p.quem))+'</span>':''}
@@ -777,6 +787,27 @@ async function editarValorPlanejado(id){const p=planejados().find(x=>x.id===id);
  const v=prompt('Novo valor (R$)',String(p.valor).replace('.',','));if(v===null)return;
  const valor=parseFloat(String(v).replace(',','.'));if(!(valor>0)){aviso('Valor inválido.');return}
  await acao(async()=>{await atualizarRegistro(id,Object.assign({},p,{valor}))})}
+function abrirPopup(html){fecharPopup(true);const d=document.createElement('div');
+ d.className='pop-fundo';d.id='popup';d.innerHTML=`<div class="pop-caixa">${html}</div>`;
+ d.addEventListener('click',e=>{if(e.target===d)fecharPopup()});
+ document.body.appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('aberto')))}
+function fecharPopup(ja){const p=$('popup');if(!p)return;
+ if(ja){p.remove();return}
+ p.classList.remove('aberto');setTimeout(()=>p.remove(),230)}
+function popupSimular(){const pessoas=pessoasPlanejar();
+ const pend=planejados().filter(p=>p.status==='pendente');
+ const comPend=pessoas.filter(p=>pend.some(x=>x.pessoa===p));
+ abrirPopup(`<h2 style="margin:0">🧮 Simular</h2>
+ <div class="pop-grade">
+ <button class="pop-card destaque" onclick="fecharPopup(true);simularTodos()">Simular todos</button>
+ ${comPend.map(p=>`<button class="pop-card" onclick="fecharPopup(true);simularPessoa('${esc(p).replace(/'/g,"\\'")}')">Só ${esc(p)}</button>`).join('')}
+ </div>
+ ${comPend.length?'':'<p class="pequeno">Nada pendente pra simular ainda.</p>'}`)}
+function popupGerenciar(){abrirPopup(`<h2 style="margin:0">⚙️ Gerenciar</h2>
+ <div class="pop-grade">
+ <button class="pop-card" onclick="fecharPopup(true);adicionarPessoa()">+ Novo integrante</button>
+ <button class="pop-card" onclick="fecharPopup(true);adicionarCategoria()">+ Nova opção</button>
+ </div>`)}
 function simularPessoa(nome){const pend=planejados().filter(p=>p.status==='pendente'&&p.pessoa===nome);
  if(!pend.length){aviso('Nada pendente de '+nome+' pra simular.');return}
  const total=pend.reduce((s,p)=>s+ +p.valor,0);
