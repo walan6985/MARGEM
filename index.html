@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v36';
+const VERSAO='margem-v37';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -338,6 +338,13 @@ function aviso(texto){abrirFolha(`<p style="font-size:16px">${esc(texto)}</p>
 async function acao(fn){if(carregando)return;carregando=true;
  try{await fn()}catch(e){aviso('Não deu: '+(e.message||e))}finally{carregando=false;render()}}
 
+
+function campoSenha(id,attrs){return `<div style="display:flex;gap:8px;align-items:stretch">
+ <input id="${id}" type="password" ${attrs||''} style="flex:1">
+ <button type="button" class="btn fantasma mini" style="flex:none" onclick="alternarSenha('${id}',this)" aria-label="Exibir senha">👁️ Exibir</button></div>`}
+function alternarSenha(id,btn){const i=$(id);if(!i)return;
+ const mostrar=i.type==='password';i.type=mostrar?'text':'password';
+ btn.textContent=mostrar?'🙈 Ocultar':'👁️ Exibir';i.focus()}
 function telaAuthHTML(){const criar=telaAuth==='criar';
  return `<div class="auth"><div class="logo">Margem<b>.</b></div>
  <div class="sub">controle de gastos ${ajuda('login')}</div>
@@ -346,7 +353,7 @@ function telaAuthHTML(){const criar=telaAuth==='criar';
  ${msgAuth?`<div class="ok">${esc(msgAuth)}</div>`:''}
  ${criar?`<label>Teu nome</label><input id="authNome" autocomplete="name" placeholder="Ex.: Walan">`:''}
  <label>E-mail</label><input id="authEmail" type="email" autocomplete="email" placeholder="teu@email.com">
- <label>Senha</label><input id="authSenha" type="password" autocomplete="${criar?'new-password':'current-password'}" placeholder="mínimo 6 caracteres">
+ <label>Senha</label>${campoSenha('authSenha',`autocomplete="${criar?'new-password':'current-password'}" placeholder="mínimo 6 caracteres"`)}
  <button class="btn" style="width:100%;padding:15px" onclick="fazerAuth()">${criar?'Criar meu acesso':'Entrar'}</button>
  <div class="linha" style="margin-top:14px">
   <button class="btn fantasma mini" onclick="telaAuth='${criar?'entrar':'criar'}';erroAuth='';msgAuth='';render()">${criar?'Já tenho acesso':'Criar conta'}</button>
@@ -1117,7 +1124,7 @@ async function confirmarApagarConta(){await acao(async()=>{
 function editarPerfil(){abrirFolha(`<h2>✏️ Editar perfil</h2>
  <label>Nome</label><input id="perNome" value="${esc(meuNome())}">
  <label>E-mail de login</label><input id="perEmail" type="email" value="${esc(usuario.email||'')}">
- <label>Senha atual (pra trocar o e-mail)</label><input id="perSenha" type="password">
+ <label>Senha atual (pra trocar o e-mail)</label>${campoSenha('perSenha','autocomplete="current-password"')}
  <button class="btn" style="width:100%" onclick="salvarPerfil()">Salvar</button>
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
 async function salvarPerfil(){const nome=($('perNome').value||'').trim();
