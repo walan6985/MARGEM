@@ -130,7 +130,7 @@ details.card summary{transition:opacity .15s ease}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v69';
+const VERSAO='margem-v70';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -692,7 +692,7 @@ async function salvarFonte(){const nome=($('fNome').value||'').trim();
  if(!nome){aviso('Coloca o nome da fonte.');return}
  await acao(async()=>{await criarRegistro('fonte',{nome,saldoInicial})})}
 
-function abrirPoupar(fontePre){const lista=fontes();const cfg=config();
+function abrirPoupar(fontePre){const lista=fontes();const cfg=config();const mesesC=noCiclo(mesSel)?mesesDoCiclo():[mesSel];
  const guardadoMes=poupancas().filter(p=>mesesC.includes(mesLanc(p))).reduce((s,p)=>s+ +p.valor,0);
  const pctMes=cfg.guardarMes>0?Math.min(100,guardadoMes/cfg.guardarMes*100):0;
  abrirFolha(`<h2>🔒 Poupar ${ajuda('meta')}</h2>
