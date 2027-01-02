@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v29';
+const VERSAO='margem-v30';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -825,23 +825,34 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
  ${linhaHab('Guardado no mês',dinheiro(guardadoMes))}
  ${debitoPoupanca()>0?linhaHab('Débito com a poupança',(olhoAberto?(debitoPoupanca()/config().alvo*100).toFixed(2).replace('.',',')+'% da meta':'***%')):''}
  <h2 style="margin-top:14px">Últimos 6 meses</h2>
- ${[5,4,3,2,1,0].map(n=>{const m=somaMes(mesSel,-n);
-  const g=doMes(m).filter(t=>!t.transferencia&&t.kind==='saida').reduce((s,t)=>s+ +t.valor,0);
-  const gu=poupancas().filter(p=>mesDe(p.data)===m).reduce((s,p)=>s+ +p.valor,0);
-  return `<div class="mov"><span style="flex:1;text-transform:capitalize">${nomeMes(m)}</span>
-  <span class="pequeno">gastou ${dinheiro(g)} · guardou ${dinheiro(gu)}</span></div>`}).join('')}
+ ${(()=>{const linhas=[5,4,3,2,1,0].map(n=>{const m=somaMes(mesSel,-n);
+   const g=doMes(m).filter(t=>!t.transferencia&&t.kind==='saida').reduce((s,t)=>s+ +t.valor,0);
+   const gu=poupancas().filter(p=>mesDe(p.data)===m).reduce((s,p)=>s+ +p.valor,0);
+   return{m,g,gu}}).filter(x=>x.g||x.gu);
+  return linhas.length?linhas.map(x=>`<div class="mov"><span style="flex:1;text-transform:capitalize">${nomeMes(x.m)}</span>
+   <span class="pequeno">gastou ${dinheiro(x.g)} · guardou ${dinheiro(x.gu)}</span></div>`).join('')
+   :'<p class="pequeno">Sem gasto nem guardado nos últimos 6 meses.</p>'})()}
  </div>
  ${donut('Gastos diários',mapaSetor(gd))}
  ${donut('Gastos fixos',mapaSetor(gf))}
  ${donut('Entradas diárias',mapaSetor(ed))}
  ${donut('Entradas fixas',mapaSetor(ef))}
  <div class="card"><h2>💙 Renda extra</h2>
- ${barraExtra('Entrou',entrouTotal)}${barraExtra('Gastou',atual.gastou)}
- ${barraExtra('Guardou',atual.guardou)}${barraExtra('Saldo',totalExtra())}
- <p class="pequeno">Mês anterior entrou ${dinheiro(anterior.entrou)}${variacao!==null?' · variação '+(variacao>=0?'+':'')+variacao+'%':''}</p>
- ${[5,4,3,2,1,0].map(n=>{const m=somaMes(mesSel,-n);const e=extraDoMes(m);
-  return `<div class="mov"><span style="flex:1;text-transform:capitalize">${nomeMes(m)}</span>
-  <span class="pequeno">entrou ${dinheiro(e.entrou)} · gastou ${dinheiro(e.gastou)} · guardou ${dinheiro(e.guardou)}</span></div>`}).join('')}
+ <div class="pequeno" style="text-transform:capitalize">Em ${nomeMes(mesSel)}:</div>
+ ${linhaHab('Entrou no mês',dinheiro(atual.entrou))}
+ ${linhaHab('Gastou no mês',dinheiro(atual.gastou))}
+ ${linhaHab('Guardou no mês',dinheiro(atual.guardou))}
+ ${linhaHab('Sobrou no mês',dinheiro(atual.sobrou))}
+ <div style="border-top:1px solid rgba(255,255,255,.12);margin:10px 0;padding-top:10px">
+ ${linhaHab('Saldo total das fontes (hoje)',dinheiro(totalExtra()))}
+ <div class="pequeno">É tudo que tem nas fontes juntas, desde o começo — não é só deste mês.</div>
+ </div>
+ ${(()=>{const linhas=[5,4,3,2,1,0].map(n=>{const m=somaMes(mesSel,-n);return{m,e:extraDoMes(m)}})
+   .filter(x=>x.e.entrou||x.e.gastou||x.e.guardou);
+  return linhas.length?`<div class="pequeno" style="margin-top:8px">Meses com movimento:</div>`+linhas.map(x=>
+   `<div class="mov"><span style="flex:1;text-transform:capitalize">${nomeMes(x.m)}</span>
+    <span class="pequeno">entrou ${dinheiro(x.e.entrou)} · gastou ${dinheiro(x.e.gastou)} · guardou ${dinheiro(x.e.guardou)}</span></div>`).join('')
+   :'<p class="pequeno">Nenhum movimento de renda extra nos últimos 6 meses.</p>'})()}
  </div>`}
 
 function telaMeta(){const cfg=config();const guardado=totalGuardado();
