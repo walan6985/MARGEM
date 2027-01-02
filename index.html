@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v39';
+const VERSAO='margem-v40';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -1142,7 +1142,8 @@ async function executarAbrirCiclo(){const inicio=config().mesAberto||somaMes(mes
   if(c)await atualizarRegistro(c.id,dados);else await criarRegistro('config',dados);
   mesSel=mesAtual();await garantirFixosDoMes();fecharFolha()});
  aviso('Pronto ✓ Ciclo aberto: '+rotuloCiclo()+'. O mês novo continua o anterior.')}
-function verificarPopupFecharMes(){if(!usuario||!conta||(!config().mesAberto&&!cicloAtualCfg()))return;
+function verificarPopupFecharMes(){if(cicloAtualCfg())return; /* ciclo aberto: nada pergunta, so fecha no botao */
+ if(!usuario||!conta||!config().mesAberto)return;
  const aberto=mesGestaoAtual();
  const d=new Date();const ultimoDia=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
  const devePerguntar=aberto<mesAtual()||(aberto===mesAtual()&&d.getDate()===ultimoDia);
