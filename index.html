@@ -115,6 +115,13 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 input,textarea,select{user-select:text;-webkit-user-select:text}
 .lixeira{display:none!important}
 .lixeira.mostra{display:inline-flex!important}
+@keyframes surgir{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card{animation:surgir .28s ease both}
+button{transition:transform .12s ease,opacity .12s ease}
+button:active{transform:scale(.97)}
+details.card summary{transition:opacity .15s ease}
+.mov{transition:background .15s ease}
+.folha .caixa{animation:surgir .25s ease both}
 </style>
 </head>
 <body>
@@ -123,7 +130,7 @@ input,textarea,select{user-select:text;-webkit-user-select:text}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v66';
+const VERSAO='margem-v67';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -1000,6 +1007,14 @@ async function salvarMeiConfig(){const m=meiCfg();
  m.funcionario=document.getElementById('meiFuncionario').checked;
  await salvarMei(m);aviso('MEI salvo ✓')}
 
+function historicoPJ(){const m=meiCfg();
+ const movs=[...(m.receitas||[]).map(r=>({data:r.data,texto:'Entrada · '+(r.desc||'Receita'),valor:+r.valor,entrada:true})),
+ ...(m.retiradas||[]).map(r=>({data:r.data,texto:'Saída · me paguei → '+r.destino,valor:+r.valor,entrada:false}))]
+ .sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+ if(!movs.length)return '<p class="pequeno">Nenhum movimento PJ ainda.</p>';
+ return '<h3>Movimentos PJ (entrada e saída)</h3>'+movs.slice(0,30).map(x=>
+ `<div class="mov"><div style="flex:1">${esc(x.texto)}<div class="pequeno">${x.data}</div></div>
+ <b class="${x.entrada?'pos':'neg'}">${x.entrada?'+':'−'} ${brl(x.valor)}</b></div>`).join('')}
 function estatisticaPJ(){const m=meiCfg();const ano=String(new Date().getFullYear());
  const fat=faturamentoMei(ano);
  const pctIsento={servicos:32,comercio:8,transporte:16}[m.atividade]||32;
@@ -1038,6 +1053,9 @@ document.addEventListener('pointerdown',e=>{
  const item=e.target.closest('.areceber-item');if(!item)return;
  arTimer=setTimeout(()=>{lixSegurou=true;const o=item.querySelector('.opcoesAR');if(o)o.style.display='inline-flex'},600)});
 document.addEventListener('pointerup',()=>clearTimeout(arTimer));
+document.addEventListener('pointerdown',e=>{
+ document.querySelectorAll('.opcoesAR').forEach(o=>{
+  if(o.style.display!=='none'&&!o.parentElement.contains(e.target))o.style.display='none'})});
 document.addEventListener('pointerdown',e=>{
  const alvo=e.target.closest('.mov,.card');if(!alvo)return;
  const lix=alvo.querySelector(':scope .lixeira');if(!lix)return;
@@ -1158,7 +1176,7 @@ async function apagarAReceber(id){if(!confirm('Excluir esse a receber?'))return;
  const m=meiCfg();m.areceber=(m.areceber||[]).filter(x=>x.id!==id);await salvarMei(m)}
 function cardAReceber(){const m=meiCfg();const lista=m.areceber||[];
  const total=lista.reduce((s,x)=>s+ +x.valor,0);
- return `<details class="card"><summary style="font-size:18px;font-weight:700;cursor:pointer">⏳ A receber (PJ) ▸</summary>
+ return `<details class="card"><summary style="font-size:15px;font-weight:600;cursor:pointer;letter-spacing:.3px">A receber · PJ <span style="float:right;color:#9aa0a6">▸</span></summary>
  <p style="color:#9aa0a6">Saldo a receber: <b style="color:#9aa0a6">${brl(total)}</b>
  <span class="pequeno">— ainda não foi pro caixa</span></p>
  <p class="pequeno">Segura o dedo num item pra marcar recebido ou cancelar.</p>
