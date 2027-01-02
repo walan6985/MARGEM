@@ -127,7 +127,7 @@ const brl=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const mesDe=data=>String(data||'').slice(0,7);
 const mesLanc=x=>x.mesGestao||mesDe(x.data);
-const cicloAtualCfg=()=>config().cicloInicio?{inicio:config().cicloInicio,atual:config().cicloAtual||config().cicloInicio}:null;
+const cicloAtualCfg=()=>{if(!config().cicloInicio)return null;const salvo=config().cicloAtual||config().cicloInicio;return{inicio:config().cicloInicio,atual:salvo>mesAtual()?salvo:mesAtual()}};
 const mesGestaoAtual=()=>{const c=cicloAtualCfg();return c?c.atual:(config().mesAberto||mesAtual())};
 function mesesDoCiclo(){const c=cicloAtualCfg();if(!c)return[];const out=[];let m=c.inicio;
  while(m<=c.atual){out.push(m);m=somaMes(m,1)}return out}
@@ -424,7 +424,7 @@ function telaInicio(){const lista=numeradas(mesSel);
  const cfg=config();
  const fixos=recorrentes().filter(r=>r.ativo);
  return `${seletorMes()}
- ${cicloAtualCfg()&&noCiclo(mesSel)?`<div class="card" style="text-align:center;padding:10px"><b>${rotuloCiclo()}</b><div class="pequeno">ciclo aberto — janeiro continua dezembro, nada fecha sozinho</div></div>`:''}
+ ${cicloAtualCfg()&&noCiclo(mesSel)?`<div class="card" style="text-align:center;padding:10px"><b>${rotuloCiclo()}</b><div class="pequeno">ciclo aberto — o mês novo continua o anterior, nada fecha sozinho</div></div>`:''}
  ${mesSel===mesGestaoAtual()||noCiclo(mesSel)?`<button class="btn fantasma" style="width:100%;margin:2px 0 10px" onclick="confirmarFecharMes()">🔒 ${cicloAtualCfg()?'Fechar o ciclo e começar um novo':'Fechar '+nomeMes(mesGestaoAtual())}</button>`:''}
  <div class="card"><div class="linha"><span class="pequeno">Saldo principal</span>${ajuda('inicio')}</div>
  <div class="saldo">${dinheiro(saldoPrincipalAte(noCiclo(mesSel)?mesGestaoAtual():mesSel))}</div>
@@ -1050,7 +1050,7 @@ async function executarAbrirCiclo(){const inicio=config().mesAberto||somaMes(mes
   const c=porTipo('config')[0];
   if(c)await atualizarRegistro(c.id,dados);else await criarRegistro('config',dados);
   mesSel=mesAtual();await garantirFixosDoMes();fecharFolha()});
- aviso('Pronto ✓ Ciclo aberto: '+rotuloCiclo()+'. Janeiro continua dezembro.')}
+ aviso('Pronto ✓ Ciclo aberto: '+rotuloCiclo()+'. O mês novo continua o anterior.')}
 function verificarPopupFecharMes(){if(!usuario||!conta||(!config().mesAberto&&!cicloAtualCfg()))return;
  const aberto=mesGestaoAtual();
  const d=new Date();const ultimoDia=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
