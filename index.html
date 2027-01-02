@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v42';
+const VERSAO='margem-v43';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -394,7 +394,7 @@ function cabecalho(){return `<header><div class="logo">Margem<b>.</b></div>
  <button class="icone" onclick="olhoAberto=!olhoAberto;localStorage.setItem('margem-olho',olhoAberto?'1':'0');render()" aria-label="Mostrar ou ocultar saldos">${olhoAberto?'👁️':'🙈'}</button>
  <button class="icone" onclick="aba='config';render()" aria-label="Configurações">⚙️</button></header>`}
 function navHTML(){const itens=[['inicio','🏠','Início'],['bancos','🏦','Bancos'],['fontes','💙','Fontes'],
- ['planejar','🛒','Planejar'],['estatisticas','📊','Estatísticas'],['meta','🎯','Meta'],['mei','🧾','MEI'],['codigos','🔑','Códigos']];
+ ['planejar','🛒','Planejar'],['estatisticas','📊','Estatísticas'],['meta','🎯','Meta'],['mei','🧾','Empresa'],['codigos','🔑','Códigos']];
  return `<nav>${itens.map(([a,i,n])=>`<button class="${aba===a?'sel':''}" onclick="aba='${a}';render()"><span>${i}</span>${n}</button>`).join('')}</nav>`}
 function seletorMes(){return `<div class="linha" style="margin:6px 0">
  <button class="btn fantasma mini" onclick="mesSel=somaMes(mesSel,-1);render()">◀</button>
@@ -936,7 +936,7 @@ async function salvarConfig(){const dados=Object.assign({},config(),{alvo:lerVal
 
 /* ---------- setor MEI ---------- */
 const hojeISO=()=>new Date().toISOString().slice(0,10);
-function meiCfg(){return Object.assign({atividade:'servicos',das:{},marcados:[],receitas:[],despesas:0,funcionario:false},config().mei||{})}
+function meiCfg(){return Object.assign({atividade:'servicos',das:{},marcados:[],receitas:[],despesas:0,funcionario:false,retiradas:[],despesasLista:[]},config().mei||{})}
 async function salvarMei(novo){await acao(async()=>{const c=porTipo('config')[0];
  const dados=Object.assign({},config(),{mei:novo});
  if(c)await atualizarRegistro(c.id,dados);else await criarRegistro('config',dados)})}
@@ -962,12 +962,26 @@ async function salvarMeiConfig(){const m=meiCfg();
  m.despesas=lerValor('meiDespesas')||0;
  m.funcionario=document.getElementById('meiFuncionario').checked;
  await salvarMei(m);aviso('MEI salvo ✓')}
+
+async function transferirLucro(){const valor=lerValor('meiRetirada');if(!valor)return aviso('Coloca o valor da transferência.');
+ const m=meiCfg();m.retiradas=[...m.retiradas,{id:Date.now()+'',valor,data:hojeISO()}];
+ await salvarMei(m);aviso('Lucro transferido PJ → PF ✓ Não conta de novo no faturamento.')}
+async function apagarRetirada(id){const m=meiCfg();m.retiradas=m.retiradas.filter(r=>r.id!==id);await salvarMei(m)}
+async function adicionarDespesaMei(){const valor=lerValor('meiDespValor');if(!valor)return aviso('Coloca o valor da despesa.');
+ const m=meiCfg();m.despesasLista=[...m.despesasLista,{id:Date.now()+'',valor,data:hojeISO(),
+ desc:document.getElementById('meiDespDesc').value||'Despesa do negócio'}];
+ await salvarMei(m);aviso('Despesa do negócio lançada ✓')}
+async function apagarDespesaMei(id){const m=meiCfg();m.despesasLista=m.despesasLista.filter(r=>r.id!==id);await salvarMei(m)}
+
 function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  const fat=faturamentoMei(ano),teto=110000,pct=Math.min(100,fat/teto*100);
  const pctIsento={servicos:32,comercio:8,transporte:16}[m.atividade]||32;
  const dasPagos=Object.entries(m.das).filter(([k,v])=>k.startsWith(ano)&&v.pago)
    .reduce((s,[,v])=>s+(+v.valor||0),0);
- const lucro=Math.max(0,fat-dasPagos-(+m.despesas||0));
+ const despesasListaTotal=m.despesasLista.filter(r=>(r.data||'').startsWith(ano)).reduce((s,r)=>s+(+r.valor||0),0);
+ const retiradasAno=m.retiradas.filter(r=>(r.data||'').startsWith(ano)).reduce((s,r)=>s+(+r.valor||0),0);
+ const saldoPJ=fat-dasPagos-despesasListaTotal-retiradasAno;
+ const lucro=Math.max(0,fat-dasPagos-despesasListaTotal-(+m.despesas||0));
  const isento=lucro*pctIsento/100,tributavel=Math.max(0,lucro-isento);
  const meses=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
  const linhasDas=[ano-1+'-12',...meses.map((_,i)=>ano+'-'+String(i+1).padStart(2,'0'))].map(chave=>{
@@ -977,7 +991,7 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
   return `<div class="linha" style="justify-content:space-between"><span>DAS ${meses[+mm-1]}/${aa} <span class="pequeno">(vence ${String(venc.getDate()).padStart(2,'0')}/${String(venc.getMonth()+1).padStart(2,'0')})</span></span>
   <span>${st} <button class="btn fantasma" onclick="alternarDas('${chave}')">${m.das[chave]&&m.das[chave].pago?'Desmarcar':'Marcar pago'}</button></span></div>`}).join('');
  const entradas=transacoes().filter(t=>t.kind==='entrada').slice(-15).reverse();
- return `<div class="card"><h2>🧾 Meu Negócio (MEI)</h2>
+ return `<div class="card"><h2>🧾 Meu Gerenciamento Empresarial</h2>
  <p class="pequeno">Separa o dinheiro do MEI do pessoal: marca as entradas que são do negócio e o app soma o faturamento do ano pra DASN e pro IRPF.</p>
  <h3>Termômetro do teto ${ano}</h3>
  <p><b>${brl(fat)}</b> de ${brl(teto)} (${pct.toFixed(1).replace('.',',')}%)</p>
@@ -1002,6 +1016,18 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
   ${esc(t.setor||'Entrada')} <span class="pequeno">${t.data||''}</span></span><b>${brl(t.valor)}</b></label>`).join('')||'<p class="pequeno">Nenhuma entrada ainda.</p>'}</div>
  <div class="card"><h3>📅 DAS mês a mês</h3>${linhasDas}
  <p class="pequeno">Lembretes de vencimento já estão ligados no chat (2 dias antes).</p></div>
+ <div class="card"><h3>💸 Transferir Lucro / Pró-labore (PJ → PF)</h3>
+ <p>Saldo na conta PJ: <b>${brl(saldoPJ)}</b> <span class="pequeno">(faturamento − DAS − despesas − retiradas)</span></p>
+ <p class="pequeno">⚠️ Antes de transferir, reserva o valor do DAS do mês (uns R$ 86) pra não ficar sem pagar.</p>
+ <label>Valor da transferência (R$)<input id="meiRetirada" inputmode="decimal" placeholder="500,00"></label>
+ <button class="btn" style="width:100%" onclick="transferirLucro()">Transferir Lucro PJ → PF</button>
+ <p class="pequeno">Retiradas no ano: <b>${brl(retiradasAno)}</b> — entra na conta pessoal como retirada de lucro, sem somar de novo no faturamento.</p>
+ ${m.retiradas.slice(-5).reverse().map(r=>`<div class="linha" style="justify-content:space-between"><span>Retirada de lucro <span class="pequeno">${r.data}</span></span><span><b>${brl(r.valor)}</b> <button class="btn fantasma" onclick="apagarRetirada('${r.id}')">🗑️</button></span></div>`).join('')}</div>
+ <div class="card"><h3>🧾 Despesas do negócio</h3>
+ <label>Valor (R$)<input id="meiDespValor" inputmode="decimal" placeholder="50,00"></label>
+ <label>Descrição<input id="meiDespDesc" placeholder="Internet, ferramenta, insumo..."></label>
+ <button class="btn" style="width:100%" onclick="adicionarDespesaMei()">Lançar despesa do negócio</button>
+ ${m.despesasLista.slice(-5).reverse().map(r=>`<div class="linha" style="justify-content:space-between"><span>${esc(r.desc)} <span class="pequeno">${r.data}</span></span><span><b>${brl(r.valor)}</b> <button class="btn fantasma" onclick="apagarDespesaMei('${r.id}')">🗑️</button></span></div>`).join('')}</div>
  <div class="card"><h3>🏦 Como separar o dinheiro (legal)</h3>
  <p>1️⃣ <b>Cliente paga na conta PJ do MEI</b> — tudo que entra ali é faturamento do negócio e conta pro teto.<br>
  2️⃣ <b>Conta pessoal</b> recebe salário, Alan Miguel e o resto — não mistura.<br>
@@ -1018,7 +1044,8 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  <div class="card"><h3>📄 Fechamento anual</h3>
  <p><b>DASN-SIMEI</b> — digita no portal:<br>Receita bruta total: <b>${brl(fat)}</b><br>
  Teve funcionário: <b>${m.funcionario?'Sim':'Não'}</b></p>
- <p><b>Espelho IRPF</b>:<br>Rendimentos isentos (lucro MEI): <b>${brl(isento)}</b><br>
+ <p>Receita por categoria: Serviços <b>${brl(m.receitas.filter(r=>(r.data||'').startsWith(ano)&&r.tipo==='servicos').reduce((s,r)=>s+(+r.valor||0),0))}</b> · Comércio <b>${brl(m.receitas.filter(r=>(r.data||'').startsWith(ano)&&r.tipo!=='servicos').reduce((s,r)=>s+(+r.valor||0),0))}</b></p>
+ <p><b>Espelho IRPF</b>:<br>Retiradas de lucro no ano: <b>${brl(retiradasAno)}</b><br>Saldo conta PJ: <b>${brl(saldoPJ)}</b><br>Rendimentos isentos (lucro MEI): <b>${brl(isento)}</b><br>
  Rendimentos tributáveis (MEI): <b>${brl(tributavel)}</b></p>
  <p class="pequeno">Números de apoio — conferir com os informes antes de entregar qualquer declaração.</p></div>`}
 
