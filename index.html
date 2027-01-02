@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v54';
+const VERSAO='margem-v55';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -1005,6 +1005,65 @@ function bannerDasHome(){const d=proximoDas();if(!d||d.cor!=='vermelho')return''
  <div class="pequeno">${d.dias<0?'venceu há '+Math.abs(d.dias)+' dia(s)':'vence em '+d.dias+' dia(s)'} (${String(d.venc.getDate()).padStart(2,'0')}/${String(d.venc.getMonth()+1).padStart(2,'0')})</div>
  <button class="btn" style="width:100%;margin-top:8px;background:#c0392b" onclick="aba='mei';render()">Pagar DAS</button></div>`}
 
+
+let dasPagaTimer=null;
+function segurarDasPaga(el){dasPagaTimer=setTimeout(()=>{const b=el.querySelector('.detalhesDas');if(b)b.style.display='block'},600)}
+function soltarDasPaga(){clearTimeout(dasPagaTimer)}
+function rotuloDas(chave){const meses=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+ const[aa,mm]=chave.split('-');return 'DAS '+meses[+mm-1]+'/'+aa}
+function arquivoDasPagas(){const m=meiCfg();
+ const pagas=Object.entries(m.das).filter(([,v])=>v.pago).sort();
+ if(!pagas.length)return `<div class="card"><h3>🗂️ DAS pagas</h3><p class="pequeno">Nenhuma DAS paga ainda. Quando pagar e marcar, ela fica arquivada aqui.</p></div>`;
+ return `<div class="card"><h3>🗂️ DAS pagas</h3>
+ <p class="pequeno">Segura o dedo numa DAS pra mostrar os detalhes e o comprovante.</p>
+ ${pagas.map(([chave,v])=>`<div style="border:1px solid #ffffff22;border-radius:12px;padding:10px;margin:8px 0"
+   onpointerdown="segurarDasPaga(this)" onpointerup="soltarDasPaga()" onpointerleave="soltarDasPaga()">
+  <div class="linha" style="justify-content:space-between"><span>✅ <b>${rotuloDas(chave)}</b></span><b>${brl(v.valor||0)}</b></div>
+  <button class="btn fantasma detalhesDas" style="width:100%;display:none;margin-top:8px" onclick="detalhesDas('${chave}')">Mostrar detalhes</button>
+ </div>`).join('')}
+ <button class="btn ouro" style="width:100%" onclick="exportarDasPagas()">📄 Exportar todas (documento)</button></div>`}
+function detalhesDas(chave){const m=meiCfg();const v=m.das[chave]||{};
+ const[aa,mm]=chave.split('-');const venc=new Date(+aa,+mm,20);
+ abrirModal(`<h2>✅ ${rotuloDas(chave)}</h2>
+ <p>Valor pago: <b>${brl(v.valor||0)}</b><br>
+ Vencimento: ${String(venc.getDate()).padStart(2,'0')}/${String(venc.getMonth()+1).padStart(2,'0')}/${venc.getFullYear()}<br>
+ Pago em: ${v.data||'—'}</p>
+ ${v.comprovante?`<img src="${v.comprovante}" style="width:100%;border-radius:12px;margin:8px 0">
+ <div class="linha"><button class="btn" style="flex:1" onclick="baixarComprovante('${chave}')">⬇️ Baixar</button>
+ <button class="btn" style="flex:1" onclick="compartilharComprovante('${chave}')">📤 Compartilhar</button></div>`
+ :`<p class="pequeno">Sem comprovante anexado ainda.</p>`}
+ <label style="margin-top:10px">Anexar comprovante (foto)<input type="file" accept="image/*" onchange="anexarComprovante('${chave}',this)"></label>
+ <button class="btn fantasma" style="width:100%" onclick="fecharModal()">Fechar</button>`)}
+async function anexarComprovante(chave,input){const f=input.files[0];if(!f)return;
+ const img=new Image();img.src=URL.createObjectURL(f);await img.decode();
+ const c=document.createElement('canvas');const esc=Math.min(1,1000/img.width);
+ c.width=img.width*esc;c.height=img.height*esc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ const m=meiCfg();m.das[chave]={...m.das[chave],comprovante:c.toDataURL('image/jpeg',0.75)};
+ await salvarMei(m);detalhesDas(chave)}
+function baixarComprovante(chave){const v=meiCfg().das[chave];if(!v||!v.comprovante)return;
+ const a=document.createElement('a');a.href=v.comprovante;a.download='comprovante-'+chave+'.jpg';a.click()}
+async function compartilharComprovante(chave){const v=meiCfg().das[chave];if(!v||!v.comprovante)return;
+ const blob=await(await fetch(v.comprovante)).blob();
+ const file=new File([blob],'comprovante-'+chave+'.jpg',{type:'image/jpeg'});
+ if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:rotuloDas(chave)});
+ else baixarComprovante(chave)}
+function exportarDasPagas(){const m=meiCfg();
+ const pagas=Object.entries(m.das).filter(([,v])=>v.pago).sort();
+ const total=pagas.reduce((s,[,v])=>s+(+v.valor||0),0);
+ const doc=`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+ <title>DAS pagas — MEI</title><style>body{font-family:Arial,sans-serif;margin:32px;color:#111}
+ table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:8px;text-align:left}
+ img{max-width:480px;width:100%;margin:12px 0;border:1px solid #ccc}</style></head><body>
+ <h1>DAS pagas — MEI</h1><p>Gerado em ${new Date().toLocaleDateString('pt-BR')} pelo app Margem.</p>
+ <table><tr><th>Competência</th><th>Valor pago</th><th>Pago em</th></tr>
+ ${pagas.map(([chave,v])=>`<tr><td>${rotuloDas(chave)}</td><td>${brl(v.valor||0)}</td><td>${v.data||'—'}</td></tr>`).join('')}
+ <tr><td><b>Total</b></td><td><b>${brl(total)}</b></td><td></td></tr></table>
+ ${pagas.filter(([,v])=>v.comprovante).map(([chave,v])=>`<h2>${rotuloDas(chave)}</h2><img src="${v.comprovante}">`).join('')}
+ </body></html>`;
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([doc],{type:'text/html'}));
+ a.download='das-pagas-mei.html';a.click()}
+
 function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  const fat=faturamentoMei(ano),teto=110000,pct=Math.min(100,fat/teto*100);
  const pctIsento={servicos:32,comercio:8,transporte:16}[m.atividade]||32;
@@ -1041,7 +1100,7 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
   <span><b>${brl(r.valor)}</b> <button class="btn fantasma" onclick="apagarReceitaMei('${r.id}')">🗑️</button></span></div>`).join('')}</div>
  <div class="card"><h3>📅 DAS do mês</h3>${linhasDas}
  <p class="pequeno">Lembretes de vencimento já estão ligados no chat (2 dias antes).</p></div>
-`}
+ ${arquivoDasPagas()}`}
 
 function telaCodigos(){return `<div class="card"><h2>🔑 Códigos ${ajuda('codigos')}</h2>
  <p class="pequeno" style="text-align:center">Meu código da conta</p>
