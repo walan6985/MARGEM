@@ -130,7 +130,7 @@ details.card summary{transition:opacity .15s ease}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v68';
+const VERSAO='margem-v69';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -891,9 +891,10 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
  ${debitoPoupanca()>0?linhaHab('Débito com a poupança',(olhoAberto?(debitoPoupanca()/config().alvo*100).toFixed(2).replace('.',',')+'% da meta':'***%')):''}
  <h2 style="margin-top:14px">Últimos 6 meses</h2>
  ${(()=>{const linhas=[5,4,3,2,1,0].map(n=>{const m=somaMes(mesSel,-n);
+   if(noC&&mesesC.includes(m)&&m!==mesesC[0])return null;
    const g=doMes(m).filter(t=>!t.transferencia&&t.kind==='saida').reduce((s,t)=>s+ +t.valor,0);
-   const gu=poupancas().filter(p=>mesLanc(p)===m).reduce((s,p)=>s+ +p.valor,0);
-   return{m,g,gu}}).filter(x=>x.g||x.gu);
+   const gu=poupancas().filter(p=>(noC&&m===mesesC[0]?mesesC:[m]).includes(mesLanc(p))).reduce((s,p)=>s+ +p.valor,0);
+   return{m:noC&&m===mesesC[0]?rotuloCiclo():m,g,gu}}).filter(x=>x&&(x.g||x.gu));
   return linhas.length?linhas.map(x=>`<div class="mov"><span style="flex:1;text-transform:capitalize">${nomeMes(x.m)}</span>
    <span class="pequeno">gastou ${dinheiro(x.g)} · guardou ${dinheiro(x.gu)}</span></div>`).join('')
    :'<p class="pequeno">Sem gasto nem guardado nos últimos 6 meses.</p>'})()}
