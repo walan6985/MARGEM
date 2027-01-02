@@ -123,7 +123,7 @@ input,textarea,select{user-select:text;-webkit-user-select:text}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v59';
+const VERSAO='margem-v60';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -1030,15 +1030,15 @@ function rotuloDas(chave){const meses=['jan','fev','mar','abr','mai','jun','jul'
  const[aa,mm]=chave.split('-');return 'DAS '+meses[+mm-1]+'/'+aa}
 function arquivoDasPagas(){const m=meiCfg();
  const pagas=Object.entries(m.das).filter(([,v])=>v.pago).sort();
- if(!pagas.length)return `<div class="card"><h3>🗂️ DAS pagas</h3><p class="pequeno">Nenhuma DAS paga ainda. Quando pagar e marcar, ela fica arquivada aqui.</p></div>`;
- return `<div class="card"><h3>🗂️ DAS pagas</h3>
+ if(!pagas.length)return `<details class="card"><summary style="font-size:18px;font-weight:700;cursor:pointer">🗂️ DAS pagas ▸</summary><p class="pequeno">Nenhuma DAS paga ainda. Quando pagar e marcar, ela fica arquivada aqui.</p></details>`;
+ return `<details class="card"><summary style="font-size:18px;font-weight:700;cursor:pointer">🗂️ DAS pagas (${pagas.length}) ▸</summary>
  <p class="pequeno">Toca numa DAS pra mostrar os detalhes e o comprovante.</p>
  ${pagas.map(([chave,v])=>`<div style="border:1px solid #ffffff22;border-radius:12px;padding:10px;margin:8px 0"
    onclick="this.querySelector('.detalhesDas').style.display='block'">
   <div class="linha" style="justify-content:space-between"><span>✅ <b>${rotuloDas(chave)}</b></span><b>${brl(v.valor||0)}</b></div>
   <button class="btn fantasma detalhesDas" style="width:auto;display:none;margin:6px auto 0;padding:4px 14px;font-size:13px;opacity:.75" onclick="detalhesDas('${chave}')">Mostrar detalhes</button>
  </div>`).join('')}
- <button class="btn fantasma mini" style="display:block;margin:8px auto 0;padding:4px 14px;font-size:13px;opacity:.8" onclick="exportarDasPagas()">📄 Exportar todas</button></div>`}
+ <button class="btn fantasma mini" style="display:block;margin:8px auto 0;padding:4px 14px;font-size:13px;opacity:.8" onclick="exportarDasPagas()">📄 Exportar todas</button></details>`}
 function detalhesDas(chave){const m=meiCfg();const v=m.das[chave]||{};
  const[aa,mm]=chave.split('-');const venc=new Date(+aa,+mm,20);
  abrirFolha(`<h2>✅ ${rotuloDas(chave)}</h2>
