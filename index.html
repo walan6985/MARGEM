@@ -76,10 +76,11 @@ body.claro .pos{color:#15803d}body.claro .neg{color:#b91c1c}
 .barra{height:12px;border-radius:999px;background:rgba(127,127,127,.25);overflow:hidden;margin:8px 0}
 .barra i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--roxo),var(--ouro))}
 .barra i.azul{background:linear-gradient(90deg,#0284c7,var(--azul))}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:4px;justify-content:space-around;
+nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:2px;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;
 padding:8px 6px calc(8px + env(safe-area-inset-bottom));backdrop-filter:blur(16px);
 background:color-mix(in srgb,var(--bg) 78%,transparent);border-top:1px solid var(--borda)}
-nav button{border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:700;
+nav::-webkit-scrollbar{display:none}
+nav button{flex:1 0 54px;border:0;background:transparent;color:var(--muted);font-size:10.5px;font-weight:700;white-space:nowrap;
 display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;border-radius:999px;cursor:pointer}
 nav button span{font-size:19px}
 nav button.sel{color:#fff;background:var(--roxo)}
@@ -147,7 +148,7 @@ body.claro .pop-caixa{background:#fff}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v79';
+const VERSAO='margem-v80';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -446,8 +447,8 @@ function liberarAvancado(ligar){localStorage.setItem(chaveUsuario('avancado'),li
  render();if(ligar)setTimeout(()=>iniciarTutorial(true),350)}
 const TUT_PASSOS=[
  ['inicio','🏠 Início','Teu saldo principal e os lançamentos do mês. Entrada, saída e guardar primeiro ficam aqui.'],
- ['bancos','🏦 Bancos','Onde teu dinheiro está: PicPay, Itaú, poupança. Tu marca qual é a conta principal.'],
- ['fontes','💙 Fontes','Renda extra separada: afiliado, bico, venda. Não mistura com o salário.'],
+ ['bancos','🏦 Bancos','Onde teu dinheiro está guardado, banco por banco. Tu marca qual é a conta principal.'],
+ ['fontes','💙 Fontes','Renda extra separada do salário, cada fonte no seu lugar.'],
  ['planejar','🛒 Planejar','Anota o que precisa comprar pra cada pessoa e simula antes de gastar. Simular não desconta nada.'],
  ['codigos','🔑 Códigos','Teu código da conta. Compartilha com quem tu confia: cada um entra com o próprio login e vocês viram uma conta só.'],
  ['estatisticas','📊 Estatísticas','Seção avançada: pra onde o dinheiro foi, renda extra e os ciclos de empréstimo.'],
@@ -469,15 +470,31 @@ function mostrarPassoTutorial(){document.querySelectorAll('.tut-brilho').forEach
  <p style="margin:7px 0 12px;font-size:15px;line-height:1.45">${texto}</p>
  <div style="display:flex;gap:9px;align-items:center">
  <span style="flex:1;font-size:13px;font-weight:700">${tutIdx+1} de ${tutLista.length}</span>
- <button class="chip" onclick="pularTutorial()">Pular</button>
- <button class="chip" style="background:#14532d;color:#fff;border-color:#14532d" onclick="tutIdx++;mostrarPassoTutorial()">${tutIdx===tutLista.length-1?'Terminar':'Próximo →'}</button></div>`;
+ <button class="chip" onclick="pularTutorial()">Fechar tutorial</button>
+ <button class="chip" style="background:#14532d;color:#fff;border-color:#14532d" onclick="tutIdx++;mostrarPassoTutorial()">${tutIdx===tutLista.length-1?'Terminar':'Avançar →'}</button></div>`;
  document.body.appendChild(d);
  requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('aberto')))}
 function pularTutorial(){tutIdx=tutLista.length;mostrarPassoTutorial()}
+const TUT_ABA={
+ inicio:[['inicio','🏠 Início','Aqui fica teu saldo principal. Exemplo da primeira atividade: lança tua entrada do mês e guarda primeiro, antes de gastar.']],
+ bancos:[['bancos','🏦 Bancos','Cadastra teus bancos e marca qual é a conta principal e qual é a poupança.']],
+ fontes:[['fontes','💙 Fontes','Renda extra fica aqui, separada. Exemplo: caiu um extra, lança na fonte dele e não mistura com o salário.']],
+ planejar:[['planejar','🛒 Planejar','Anota o que precisa comprar pra cada pessoa. Exemplo: anota o tênis, coloca o valor e toca em Simular pra ver se cabe — simular não desconta nada.'],
+  ['planejar','🛒 Planejar','Clicou num item, descem as opções: simular, aprovar, editar valor e excluir.']],
+ estatisticas:[['estatisticas','📊 Estatísticas','Aqui tu vê pra onde o dinheiro foi no ciclo: quanto entrou, quanto gastou e quanto guardou.'],
+  ['estatisticas','📊 Estatísticas','No final ficam os ciclos de empréstimo: marca cada parcela paga e vê o saldo juntado crescendo.']],
+ meta:[['meta','🎯 Meta','Coloca quanto tu quer juntar. O app mostra quanto guardar por mês e quando tu chega lá.']],
+ mei:[['mei','🧾 PJ','Faturamento da empresa fica aqui: receita, DAS do mês, dinheiro a receber e te pagar pra conta principal.']],
+ codigos:[['codigos','🔑 Códigos','Teu código da conta fica aqui. Compartilhou com alguém de confiança, vocês viram uma conta só, cada um com seu login.']]};
+function abrirAba(a){aba=a;render();
+ const chave=chaveUsuario('tut-aba-'+a);
+ if(localStorage.getItem(chave)==='1')return;
+ localStorage.setItem(chave,'1');
+ if(TUT_ABA[a])setTimeout(()=>{tutLista=TUT_ABA[a];tutIdx=0;mostrarPassoTutorial()},400)}
 function navHTML(){let itens=[['inicio','🏠','Início'],['bancos','🏦','Bancos'],['fontes','💙','Fontes'],
  ['planejar','🛒','Planejar'],['estatisticas','📊','Estatísticas'],['meta','🎯','Meta'],['mei','🧾','PJ'],['codigos','🔑','Códigos']];
  if(!avancadoLiberado())itens=itens.filter(([a])=>!ABAS_AVANCADAS.includes(a));
- return `<nav>${itens.map(([a,i,n])=>`<button data-aba="${a}" class="${aba===a?'sel':''}" onclick="aba='${a}';render()"><span>${i}</span>${n}</button>`).join('')}</nav>`}
+ return `<nav>${itens.map(([a,i,n])=>`<button data-aba="${a}" class="${aba===a?'sel':''}" onclick="abrirAba('${a}')"><span>${i}</span>${n}</button>`).join('')}</nav>`}
 function seletorMes(){return `<div class="linha" style="margin:6px 0">
  <button class="btn fantasma mini" onclick="mesSel=somaMes(mesSel,-1);render()">◀</button>
  <b style="flex:1;text-align:center;text-transform:capitalize">${noCiclo(mesSel)?'🔓 ':''}${nomeMes(mesSel)}</b>
@@ -552,7 +569,7 @@ function telaBancos(){const cfg=config();
   <button class="ajuda" onclick="editarBanco('${b.id}')">✏️</button>
   <button class="ajuda lixeira" onclick="excluirRegistroConfirm('${b.id}','banco')">🗑</button></div>`).join('')||'<p class="pequeno">Nenhum banco anotado.</p>'}
  <button class="btn fantasma mini" onclick="editarBanco()">+ Novo banco</button>
- ${!bancos().some(b=>norm(b.nome)==='picpay')?`<button class="btn fantasma mini" onclick="acao(async()=>{await criarRegistro('banco',{nome:'PicPay',saldo:0})})">+ PicPay</button>`:''}
+ 
  </div>
  ${semBanco.length?`<div class="card"><h2>⚠️ Dinheiro sem banco</h2>
  <p class="pequeno">Esse dinheiro não está marcado em nenhum banco, por isso o banco aparece zerado. Escolhe onde ele está:</p>
@@ -699,7 +716,7 @@ function telaFontes(){const lista=fontes();
    <button class="btn fantasma mini lixeira" onclick="excluirRegistroConfirm('${f.id}','fonte')">🗑 Excluir</button>
   </div></div>`).join('')}
  <div class="card"><h2>+ Nova fonte</h2>
- <label>Nome da fonte</label><input id="fNome" placeholder="Ex.: Afiliado, bico, venda">
+ <label>Nome da fonte</label><input id="fNome" placeholder="Nome da fonte">
  <label>Valor que já tem nela (R$)</label><input id="fSaldo" inputmode="decimal" placeholder="0,00">
  <button class="btn" style="width:100%" onclick="salvarFonte()">Adicionar fonte</button></div>`}
 function abrirEstabilizar(){const falta=Math.max(0,-saldoPrincipal());
