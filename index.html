@@ -123,7 +123,7 @@ input,textarea,select{user-select:text;-webkit-user-select:text}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v62';
+const VERSAO='margem-v63';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -1100,6 +1100,32 @@ function exportarDasPagas(){const m=meiCfg();
  a.href=URL.createObjectURL(new Blob([doc],{type:'text/html'}));
  a.download='das-pagas-mei.html';a.click()}
 
+
+async function mePagar(){const valor=lerValor('pjValor');const destino=$('pjDestino').value;
+ if(valor<=0){aviso('Coloca o valor que a PJ vai te pagar.');return}
+ await acao(async()=>{
+  if(destino==='poupanca'){
+   await criarRegistro('poupanca',{valor,fonteId:null,data:hoje(),descricao:'Pagamento da PJ'});
+  }else{
+   await criarRegistro('transacao',{kind:'entrada',valor,setor:'Pagamento da PJ',data:hoje(),fixo:false,
+    fonteId:destino||null,transferencia:true,descricao:'Retirada de lucro da PJ',recorrenteId:null,mesRef:mesAtual()});
+  }
+  const m=meiCfg();m.retiradas=m.retiradas||[];
+  m.retiradas.push({id:Date.now().toString(36),valor,data:hojeISO(),
+   destino:destino==='poupanca'?'Poupança':destino?(fontes().find(f=>f.id===destino)||{}).nome||'Fonte':'Conta principal'});
+  await salvarMei(m)})}
+function cardMePagar(){const m=meiCfg();const ret=(m.retiradas||[]).slice(-5).reverse();
+ return `<div class="card"><h3>💸 Me pagar (sair da PJ)</h3>
+ <p class="pequeno">A empresa te paga: escolhe o valor e pra qual setor o dinheiro vai.</p>
+ <label>Valor (R$)<input id="pjValor" inputmode="decimal" placeholder="500,00"></label>
+ <label>Vai pra onde?<select id="pjDestino">
+ <option value="">Conta principal</option>
+ ${fontes().map(f=>`<option value="${f.id}">Fonte: ${esc(f.nome)}</option>`).join('')}
+ <option value="poupanca">Poupança (guardar)</option></select></label>
+ <button class="btn" style="width:100%;background:#2563eb;color:#fff" onclick="mePagar()">Me pagar</button>
+ ${ret.map(r=>`<div class="linha" style="justify-content:space-between">
+  <span class="pequeno">${r.data} → ${esc(r.destino)}</span><b>${brl(r.valor)}</b></div>`).join('')}</div>`}
+
 function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  const fat=faturamentoMei(ano),teto=110000,pct=Math.min(100,fat/teto*100);
  const pctIsento={servicos:32,comercio:8,transporte:16}[m.atividade]||32;
@@ -1134,6 +1160,7 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  ${m.receitas.slice(-8).reverse().map(r=>`<div class="linha" style="justify-content:space-between">
   <span>${esc(r.desc)} <span class="pequeno">${r.data} </span></span>
   <span><b>${brl(r.valor)}</b> <button class="btn fantasma lixeira" onclick="apagarReceitaMei('${r.id}')">🗑️</button></span></div>`).join('')}</div>
+ ${cardMePagar()}
  <div class="card"><h3>📅 DAS do mês</h3>${linhasDas}
  <p class="pequeno">Lembretes de vencimento já estão ligados no chat (2 dias antes).</p></div>
  ${arquivoDasPagas()}`}
