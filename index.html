@@ -111,6 +111,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
  @keyframes ondaVoz{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.85);opacity:0}}
  .entrar-voz.aceso{background:#22c55e;color:#fff;box-shadow:0 0 45px rgba(34,197,94,.9)}
  .entrar-voz.aceso::before,.entrar-voz.aceso::after{border-color:rgba(34,197,94,.9)}
+.segurar{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 </style>
 </head>
 <body>
@@ -119,7 +120,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v57';
+const VERSAO='margem-v58';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -1020,7 +1021,7 @@ function arquivoDasPagas(){const m=meiCfg();
  return `<div class="card"><h3>🗂️ DAS pagas</h3>
  <p class="pequeno">Segura o dedo numa DAS pra mostrar os detalhes e o comprovante.</p>
  ${pagas.map(([chave,v])=>`<div style="border:1px solid #ffffff22;border-radius:12px;padding:10px;margin:8px 0"
-   onpointerdown="segurarDasPaga(this)" onpointerup="soltarDasPaga()" onpointerleave="soltarDasPaga()">
+   class="segurar" onpointerdown="segurarDasPaga(this)" onpointerup="soltarDasPaga()" onpointerleave="soltarDasPaga()">
   <div class="linha" style="justify-content:space-between"><span>✅ <b>${rotuloDas(chave)}</b></span><b>${brl(v.valor||0)}</b></div>
   <button class="btn fantasma detalhesDas" style="width:auto;display:none;margin:6px auto 0;padding:4px 14px;font-size:13px;opacity:.75" onclick="detalhesDas('${chave}')">Mostrar detalhes</button>
  </div>`).join('')}
@@ -1078,7 +1079,7 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  const pd=proximoDas();
  const cores={verde:['🟢','#37d67a','sem pressa'],amarelo:['🟡','#f2c14e','faltam 15 dias ou menos'],vermelho:['🔴','#ff5a5a','faltam 7 dias ou menos']};
  const linhasDas=pd?`<div style="border:2px solid ${cores[pd.cor][1]};border-radius:14px;padding:12px"
-  onpointerdown="segurarDas(this)" onpointerup="soltarDas()" onpointerleave="soltarDas()">
+  class="segurar" onpointerdown="segurarDas(this)" onpointerup="soltarDas()" onpointerleave="soltarDas()">
   <div class="linha" style="justify-content:space-between"><span><b>${pd.rotulo}</b>
   <span class="pequeno">(vence ${String(pd.venc.getDate()).padStart(2,'0')}/${String(pd.venc.getMonth()+1).padStart(2,'0')})</span></span>
   <span>${cores[pd.cor][0]} ${pd.dias<0?'Atrasado há '+Math.abs(pd.dias)+' dia(s)':'faltam '+pd.dias+' dia(s)'}</span></div>
