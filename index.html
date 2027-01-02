@@ -123,11 +123,11 @@ button:active{transform:scale(.97)}
 details.card summary{transition:opacity .15s ease}
 .mov{transition:background .15s ease}
 .folha .caixa{animation:surgir .25s ease both}
-.tut-balao{position:fixed;left:14px;right:14px;bottom:92px;z-index:60;max-width:440px;margin:0 auto;background:linear-gradient(135deg,#dcfce7,#a3e635);color:#14532d;border-radius:18px;padding:16px;box-shadow:0 12px 34px rgba(0,0,0,.4);opacity:0;transform:translateY(12px);transition:opacity .25s ease,transform .25s ease}
+.tut-balao{position:fixed;left:14px;right:14px;bottom:92px;z-index:60;max-width:440px;margin:0 auto;background:linear-gradient(135deg,#7dd3fc,#1d4ed8);color:#fff;border-radius:18px;padding:16px;box-shadow:0 12px 34px rgba(0,0,0,.4);opacity:0;transform:translateY(12px);transition:opacity .25s ease,transform .25s ease}
 .tut-balao.aberto{opacity:1;transform:none}
-.tut-balao:after{content:'';position:absolute;left:50%;bottom:-9px;width:18px;height:18px;background:#a3e635;transform:translateX(-50%) rotate(45deg);border-radius:3px}
-.tut-brilho{position:relative;z-index:61;background:linear-gradient(135deg,#4ade80,#a3e635)!important;color:#14532d!important;animation:tutPulso 1s ease-in-out infinite}
-@keyframes tutPulso{0%,100%{box-shadow:0 0 0 0 rgba(163,230,53,.75)}50%{box-shadow:0 0 0 12px rgba(163,230,53,0)}}
+.tut-balao:after{content:'';position:absolute;left:50%;bottom:-9px;width:18px;height:18px;background:#2563eb;transform:translateX(-50%) rotate(45deg);border-radius:3px}
+.tut-brilho{position:relative;z-index:61;background:linear-gradient(135deg,#38bdf8,#1d4ed8)!important;color:#fff!important;animation:tutPulso 1s ease-in-out infinite}
+@keyframes tutPulso{0%,100%{box-shadow:0 0 0 0 rgba(56,189,248,.8)}50%{box-shadow:0 0 0 12px rgba(56,189,248,0)}}
 .pop-fundo{position:fixed;inset:0;z-index:50;background:rgba(5,2,15,.55);display:flex;align-items:center;justify-content:center;padding:18px;opacity:0;transition:opacity .22s ease}
 .pop-fundo.aberto{opacity:1}
 .pop-caixa{background:var(--bg2);color:var(--text);width:100%;max-width:440px;border-radius:20px;padding:18px;border:1px solid var(--borda);transform:translateY(14px) scale(.96);opacity:0;transition:transform .25s cubic-bezier(.2,.9,.3,1.2),opacity .2s ease}
@@ -148,7 +148,7 @@ body.claro .pop-caixa{background:#fff}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v80';
+const VERSAO='margem-v81';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -463,31 +463,39 @@ function mostrarPassoTutorial(){document.querySelectorAll('.tut-brilho').forEach
  const antigo=$('tutBalao');if(antigo)antigo.remove();
  if(tutIdx>=tutLista.length){localStorage.setItem(chaveUsuario('tutorial'),'1');return}
  const [a,titulo,texto]=tutLista[tutIdx];
- const btn=document.querySelector(`nav button[data-aba="${a}"]`);
- if(btn)btn.classList.add('tut-brilho');
+ const btn=document.querySelector(`[data-tut="${a}"]`)||document.querySelector(`nav button[data-aba="${a}"]`);
+ if(btn){btn.classList.add('tut-brilho');btn.scrollIntoView({behavior:'smooth',block:'center'})}
  const d=document.createElement('div');d.className='tut-balao';d.id='tutBalao';
  d.innerHTML=`<b style="font-size:17px">${titulo}</b>
  <p style="margin:7px 0 12px;font-size:15px;line-height:1.45">${texto}</p>
  <div style="display:flex;gap:9px;align-items:center">
  <span style="flex:1;font-size:13px;font-weight:700">${tutIdx+1} de ${tutLista.length}</span>
  <button class="chip" onclick="pularTutorial()">Fechar tutorial</button>
- <button class="chip" style="background:#14532d;color:#fff;border-color:#14532d" onclick="tutIdx++;mostrarPassoTutorial()">${tutIdx===tutLista.length-1?'Terminar':'Avançar →'}</button></div>`;
+ <button class="chip" style="background:#0c2a5e;color:#fff;border-color:#0c2a5e" onclick="tutIdx++;mostrarPassoTutorial()">${tutIdx===tutLista.length-1?'Terminar':'Avançar →'}</button></div>`;
  document.body.appendChild(d);
  requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('aberto')))}
 function pularTutorial(){tutIdx=tutLista.length;mostrarPassoTutorial()}
 const TUT_ABA={
- inicio:[['inicio','🏠 Início','Aqui fica teu saldo principal. Exemplo da primeira atividade: lança tua entrada do mês e guarda primeiro, antes de gastar.']],
- bancos:[['bancos','🏦 Bancos','Cadastra teus bancos e marca qual é a conta principal e qual é a poupança.']],
- fontes:[['fontes','💙 Fontes','Renda extra fica aqui, separada. Exemplo: caiu um extra, lança na fonte dele e não mistura com o salário.']],
- planejar:[['planejar','🛒 Planejar','Anota o que precisa comprar pra cada pessoa. Exemplo: anota o tênis, coloca o valor e toca em Simular pra ver se cabe — simular não desconta nada.'],
-  ['planejar','🛒 Planejar','Clicou num item, descem as opções: simular, aprovar, editar valor e excluir.']],
- estatisticas:[['estatisticas','📊 Estatísticas','Aqui tu vê pra onde o dinheiro foi no ciclo: quanto entrou, quanto gastou e quanto guardou.'],
-  ['estatisticas','📊 Estatísticas','No final ficam os ciclos de empréstimo: marca cada parcela paga e vê o saldo juntado crescendo.']],
- meta:[['meta','🎯 Meta','Coloca quanto tu quer juntar. O app mostra quanto guardar por mês e quando tu chega lá.']],
- mei:[['mei','🧾 PJ','Faturamento da empresa fica aqui: receita, DAS do mês, dinheiro a receber e te pagar pra conta principal.']],
- codigos:[['codigos','🔑 Códigos','Teu código da conta fica aqui. Compartilhou com alguém de confiança, vocês viram uma conta só, cada um com seu login.']]};
+ inicio:[['entrada','＋ ENTRADA','Dinheiro que entrou: salário, Pix recebido. Lança aqui pra somar no saldo principal.'],
+  ['saida','－ SAÍDA','Dinheiro que saiu: mercado, conta, gasolina. Lança aqui pra descontar do saldo.'],
+  ['guardar','🔒 GUARDAR PRIMEIRO','Antes de gastar, guarda. Tira do saldo e joga no intocável, rumo à tua meta.']],
+ bancos:[['novo-banco','+ Novo banco','Cadastra cada banco teu. Depois tu marca onde está cada dinheiro e o saldo do banco atualiza sozinho.']],
+ fontes:[['estabilizar','⚖️ ESTABILIZAR O MÊS','Saldo principal ficou negativo? Esse botão tira de uma fonte extra e cobre o buraco, tu escolhe a fonte e o valor.'],
+  ['fonte-entrada','+ Entrada nela','Caiu renda extra, lança dentro da fonte dela, sem misturar com o salário.'],
+  ['fonte-gastar','− Gastar dela','Gastou da renda extra, lança aqui. Sai da fonte, não mexe no saldo principal.'],
+  ['fonte-poupar','🔒 Poupar','Pega da fonte extra e joga direto no intocável.'],
+  ['nova-fonte','+ Nova fonte','Cada renda extra nova ganha uma fonte própria aqui embaixo.']],
+ planejar:[['simular','🧮 Simular','Simula todos os planejados ou só de uma pessoa, pra ver se cabe no dinheiro. Simular não desconta nada.'],
+  ['gerenciar','⚙️ Gerenciar','Adiciona integrante e nova opção de gasto.'],
+  ['anotar','Anotar','Preenche pra quem, o que precisa comprar e o valor. Exemplo: um tênis. Depois clica no item pra simular, aprovar, editar ou excluir.']],
+ estatisticas:[['ciclos','🔁 Ciclos de empréstimo','Marca cada parcela paga do ciclo e vê o saldo juntado crescendo até completar.']],
+ meta:[['guardar','🔒 GUARDAR PRIMEIRO','Daqui tu guarda direto pra meta e vê quanto falta pra chegar lá.']],
+ mei:[['pj-receita','➕ Lançar receita','Dinheiro que a empresa faturou: valor, data e observação. Conta pro teto do MEI.'],
+  ['pj-areceber','A receber · PJ','Dinheiro que ainda vai cair. Quando cair, segura o dedo nele e marca Recebido.'],
+  ['pj-mepagar','💸 Me pagar','A empresa te paga: escolhe o valor e pra onde vai — conta principal, fonte ou poupança.']],
+ codigos:[['copiar','Copiar código','Copia teu código da conta pra compartilhar. Quem entrar com ele vira uma conta só contigo, cada um com seu login.']]};
 function abrirAba(a){aba=a;render();
- const chave=chaveUsuario('tut-aba-'+a);
+ const chave=chaveUsuario('tut2-aba-'+a);
  if(localStorage.getItem(chave)==='1')return;
  localStorage.setItem(chave,'1');
  if(TUT_ABA[a])setTimeout(()=>{tutLista=TUT_ABA[a];tutIdx=0;mostrarPassoTutorial()},400)}
@@ -532,10 +540,10 @@ function telaInicio(){const lista=numeradas(mesSel);
  ${mesSel===mesGestaoAtual()&&debitoPoupanca()>0?`<div class="erro" style="margin:10px 0">⚠️ Débito com a poupança pra devolver
   <button class="btn ouro mini" style="margin-left:8px" onclick="abrirDevolverPoupanca()">Devolver</button></div>`:''}
  <div class="grandes">
-  <button class="grande entrada" onclick="abrirLancamento('entrada')">＋ ENTRADA</button>
-  <button class="grande saida" onclick="abrirLancamento('saida')">－ SAÍDA</button>
+  <button class="grande entrada" data-tut="entrada" onclick="abrirLancamento('entrada')">＋ ENTRADA</button>
+  <button class="grande saida" data-tut="saida" onclick="abrirLancamento('saida')">－ SAÍDA</button>
  </div>
- <button class="btn ouro" style="width:100%;padding:15px" onclick="abrirPoupar()">🔒 GUARDAR PRIMEIRO</button></div>
+ <button class="btn ouro" data-tut="guardar" style="width:100%;padding:15px" onclick="abrirPoupar()">🔒 GUARDAR PRIMEIRO</button></div>
  <div class="placar">
   ${[['E','ganhos diários','pos'],['G','gastos diários','neg'],['F','fixos',''],['EF','entr. fixas','']]
    .map(x=>`<div onclick="filtroTipo=filtroTipo==='${x[0]}'?'':'${x[0]}';render()"
@@ -568,7 +576,7 @@ function telaBancos(){const cfg=config();
   <span class="valor">${dinheiro(saldoBanco(b))}</span>
   <button class="ajuda" onclick="editarBanco('${b.id}')">✏️</button>
   <button class="ajuda lixeira" onclick="excluirRegistroConfirm('${b.id}','banco')">🗑</button></div>`).join('')||'<p class="pequeno">Nenhum banco anotado.</p>'}
- <button class="btn fantasma mini" onclick="editarBanco()">+ Novo banco</button>
+ <button class="btn fantasma mini" data-tut="novo-banco" onclick="editarBanco()">+ Novo banco</button>
  
  </div>
  ${semBanco.length?`<div class="card"><h2>⚠️ Dinheiro sem banco</h2>
@@ -687,7 +695,7 @@ function excluirRegistroConfirm(id,rotulo){abrirFolha(`<h2>Excluir ${esc(rotulo)
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
 function editarBanco(id){const b=id?bancos().find(x=>x.id===id):null;
  abrirFolha(`<h2>${b?'Editar':'Novo'} banco</h2>
- <label>Nome do banco</label><input id="bNome" value="${b?esc(b.nome):''}" placeholder="Ex.: Nubank">
+ <label>Nome do banco</label><input id="bNome" value="${b?esc(b.nome):''}" placeholder="Nome do banco">
  <label>Ajuste manual (R$) — valor que já tinha nele, fora dos lançamentos</label>
  <input id="bSaldo" inputmode="decimal" value="${b?String(b.saldo||0).replace('.',','):'0'}">
  <p class="pequeno">O resto atualiza sozinho com as entradas e saídas do dinheiro que tu marcar nele, em "Onde está cada dinheiro".</p>
@@ -702,7 +710,7 @@ function telaFontes(){const lista=fontes();
  return `<div class="card"><h2>💙 Fontes de renda extra ${ajuda('fontes')}</h2>
  <p class="pequeno">Saldo extra total: <b class="azul">${dinheiro(totalExtra())}</b> (só aparece aqui e no poupar)</p>
  ${saldoPrincipal()<0?`<div class="erro">Saldo principal negativo: <b>${dinheiro(saldoPrincipal())}</b></div>`:''}
- <button class="btn ouro" style="width:100%;padding:14px" onclick="abrirEstabilizar()">⚖️ ESTABILIZAR O MÊS</button>
+ <button class="btn ouro" data-tut="estabilizar" style="width:100%;padding:14px" onclick="abrirEstabilizar()">⚖️ ESTABILIZAR O MÊS</button>
  <p class="pequeno">Tira de uma fonte extra e cobre o saldo principal. Tu escolhe a fonte e quanto precisa.</p></div>
  ${lista.map((f,i)=>`<div class="card">
   <div class="pequeno">Fonte de renda ${i+1} · RENDA EXTRA</div>
@@ -710,15 +718,15 @@ function telaFontes(){const lista=fontes();
   <div class="saldo azul">${dinheiro(saldoFonte(f))}</div>
   ${nomeBanco(f.bancoId)?`<div class="pequeno">🏦 está no banco: <b>${esc(nomeBanco(f.bancoId))}</b></div>`:''}
   <div class="linha" style="flex-wrap:wrap">
-   <button class="btn verde mini" onclick="abrirLancamento('entrada','${f.id}')">+ Entrada nela</button>
-   <button class="btn vermelho mini" onclick="abrirLancamento('saida','${f.id}')">− Gastar dela</button>
-   <button class="btn ouro mini" onclick="abrirPoupar('${f.id}')">🔒 Poupar</button>
+   <button class="btn verde mini" data-tut="fonte-entrada" onclick="abrirLancamento('entrada','${f.id}')">+ Entrada nela</button>
+   <button class="btn vermelho mini" data-tut="fonte-gastar" onclick="abrirLancamento('saida','${f.id}')">− Gastar dela</button>
+   <button class="btn ouro mini" data-tut="fonte-poupar" onclick="abrirPoupar('${f.id}')">🔒 Poupar</button>
    <button class="btn fantasma mini lixeira" onclick="excluirRegistroConfirm('${f.id}','fonte')">🗑 Excluir</button>
   </div></div>`).join('')}
  <div class="card"><h2>+ Nova fonte</h2>
  <label>Nome da fonte</label><input id="fNome" placeholder="Nome da fonte">
  <label>Valor que já tem nela (R$)</label><input id="fSaldo" inputmode="decimal" placeholder="0,00">
- <button class="btn" style="width:100%" onclick="salvarFonte()">Adicionar fonte</button></div>`}
+ <button class="btn" data-tut="nova-fonte" style="width:100%" onclick="salvarFonte()">Adicionar fonte</button></div>`}
 function abrirEstabilizar(){const falta=Math.max(0,-saldoPrincipal());
  abrirFolha(`<h2>⚖️ Estabilizar o mês</h2>
  <p class="pequeno">Saldo principal: <b>${brl(saldoPrincipal())}</b>${falta?' · pra zerar precisa de <b>'+brl(falta)+'</b>':''}.<br>
@@ -799,8 +807,8 @@ function telaPlanejar(){const pessoas=pessoasPlanejar();const cats=categoriasPla
   onclick="filtroPessoa='${esc(p).replace(/'/g,"\\'")}';render()">${esc(p)}</button>`).join('')}
  <button class="chip" onclick="adicionarPessoa()">+ Novo integrante</button></div>
  <p class="pequeno">Pendente total: <b>${dinheiro(pendentes.reduce((s,p)=>s+ +p.valor,0))}</b> · simular não desconta nada</p>
- <button class="cardzinho" onclick="popupSimular()">🧮 Simular</button>
- <button class="cardzinho" onclick="popupGerenciar()">⚙️ Gerenciar</button>
+ <button class="cardzinho" data-tut="simular" onclick="popupSimular()">🧮 Simular</button>
+ <button class="cardzinho" data-tut="gerenciar" onclick="popupGerenciar()">⚙️ Gerenciar</button>
  ${lista.map(p=>`<div class="mov" style="flex-wrap:wrap;cursor:pointer" onclick="this.querySelector('.pl-acoes').classList.toggle('aberta')"><div style="flex:1;min-width:0">
    <b>${esc(p.descricao||p.categoria)}</b>
    <div class="pequeno">${esc(p.pessoa)} · ${esc(p.categoria)}${p.quem?' · <span class="nomezinho">'+esc(primeiroNome(p.quem))+'</span>':''}
@@ -823,7 +831,7 @@ function telaPlanejar(){const pessoas=pessoasPlanejar();const cats=categoriasPla
  <input type="hidden" id="plCategoria" value="${esc(cats[0])}">
  <label>O que precisa comprar</label><input id="plDesc" placeholder="Ex.: tênis novo">
  <label>Valor (R$)</label><input id="plValor" inputmode="decimal" placeholder="0,00">
- <button class="btn" style="width:100%" onclick="salvarPlanejado()">Anotar</button></div>`}
+ <button class="btn" data-tut="anotar" style="width:100%" onclick="salvarPlanejado()">Anotar</button></div>`}
 function selChip(el,campo){el.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.remove('sel'));
  el.classList.add('sel');$(campo).value=el.textContent.trim()}
 function adicionarPessoa(){abrirFolha(`<h2>Novo integrante</h2>
@@ -995,7 +1003,7 @@ function cardCiclosEmp(){const lista=ciclosEmp();
  const atual=atualIdx>=0?lista[atualIdx]:null;
  const pagasAtual=atual?atual.pagas.filter(Boolean).length:0;
  const saldoCrescendo=juntado+(atual?atual.valor*pagasAtual/atual.parcelas:0);
- return `<details class="card" ${window._ciclosAberto?'open':''} ontoggle="window._ciclosAberto=this.open"><summary style="font-size:18px;font-weight:700;cursor:pointer">🔁 Ciclos de renda com empréstimo <span style="float:right;color:#9aa0a6">▸</span></summary>
+ return `<details class="card" ${window._ciclosAberto?'open':''} ontoggle="window._ciclosAberto=this.open"><summary data-tut="ciclos" style="font-size:18px;font-weight:700;cursor:pointer">🔁 Ciclos de renda com empréstimo <span style="float:right;color:#9aa0a6">▸</span></summary>
  ${concluidos.map((c,i)=>`<div class="mov"><span style="flex:1">✅ Ciclo ${i+1}/${lista.length} concluído</span><b>${dinheiro(c.valor)}</b></div>`).join('')}
  ${atual?`<div style="margin-top:8px"><b>Ciclo ${atualIdx+1}/${lista.length}</b> 🟢 ativado<br>
   <span class="pequeno">Pega ${dinheiro(atual.valor)} · ${atual.parcelas}x de ${dinheiro(atual.parcela)}</span><br>
@@ -1102,7 +1110,7 @@ function telaMeta(){const cfg=config();const guardado=totalGuardado();
  <div class="pequeno">de ${dinheiro(cfg.alvo)} · faltam ${dinheiro(falta)} (${olhoAberto?pctMeta(pct):'***%'})</div>
  <div class="barra"><i style="width:${pct}%"></i></div>
  <div class="pequeno">Veio da renda extra: ${dinheiro(guardadoExtra())} · do saldo principal: ${dinheiro(guardado-guardadoExtra())}</div>
- <button class="btn ouro" style="width:100%;padding:15px;margin-top:12px" onclick="abrirPoupar()">🔒 GUARDAR PRIMEIRO</button>
+ <button class="btn ouro" data-tut="guardar" style="width:100%;padding:15px;margin-top:12px" onclick="abrirPoupar()">🔒 GUARDAR PRIMEIRO</button>
  </div>
  <div class="card"><h2>Simulação (editável)</h2>
  <div class="grade2">
@@ -1324,7 +1332,7 @@ async function mePagar(){const valor=lerValor('pjValor');const destino=$('pjDest
    destino:destino==='poupanca'?'Poupança':destino?(fontes().find(f=>f.id===destino)||{}).nome||'Fonte':'Conta principal'});
   await salvarMei(m)})}
 function cardMePagar(){const m=meiCfg();const ret=(m.retiradas||[]).slice(-5).reverse();
- return `<details class="card"><summary style="font-size:18px;font-weight:700;cursor:pointer">💸 Me pagar (sair da PJ) ▸</summary>
+ return `<details class="card"><summary data-tut="pj-mepagar" style="font-size:18px;font-weight:700;cursor:pointer">💸 Me pagar (sair da PJ) ▸</summary>
  <p class="pequeno">A empresa te paga: escolhe o valor e pra qual setor o dinheiro vai.</p>
  <label>Valor (R$)<input id="pjValor" inputmode="decimal" placeholder="500,00"></label>
  <label>Vai pra onde?<select id="pjDestino">
@@ -1351,7 +1359,7 @@ async function apagarAReceber(id){if(!confirm('Excluir esse a receber?'))return;
  const m=meiCfg();m.areceber=(m.areceber||[]).filter(x=>x.id!==id);await salvarMei(m)}
 function cardAReceber(){const m=meiCfg();const lista=m.areceber||[];
  const total=lista.reduce((s,x)=>s+ +x.valor,0);
- return `<details class="card"><summary style="font-size:15px;font-weight:600;cursor:pointer;letter-spacing:.3px">A receber · PJ <span style="float:right;color:#9aa0a6">▸</span></summary>
+ return `<details class="card"><summary data-tut="pj-areceber" style="font-size:15px;font-weight:600;cursor:pointer;letter-spacing:.3px">A receber · PJ <span style="float:right;color:#9aa0a6">▸</span></summary>
  <p style="color:#9aa0a6">Saldo a receber: <b style="color:#9aa0a6">${brl(total)}</b>
  <span class="pequeno">— ainda não foi pro caixa</span></p>
  <p class="pequeno">Segura o dedo num item pra marcar recebido ou cancelar.</p>
@@ -1391,7 +1399,7 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  <p><b>${brl(fat)}</b> de ${brl(teto)} (${pct.toFixed(1).replace('.',',')}%)</p>
  <div style="background:#ffffff22;border-radius:99px;height:14px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${pct>90?'#ff5a5a':'#37d67a'}"></div></div>
  <p class="pequeno">Teto informado de R$ 110 mil/ano a partir de 2027 — conferir o vigente no portal do MEI.</p></div>
- <details class="card"><summary style="font-size:18px;font-weight:700;cursor:pointer">➕ Lançar receita ▸</summary>
+ <details class="card"><summary data-tut="pj-receita" style="font-size:18px;font-weight:700;cursor:pointer">➕ Lançar receita ▸</summary>
  <label>Valor (R$)<input id="meiValor" inputmode="decimal" placeholder="150,00"></label>
  <label>Data<input id="meiData" type="date" value="${hojeISO()}"></label>
  <label>Observação<input id="meiDesc" placeholder="Serviço / venda"></label>
@@ -1409,7 +1417,7 @@ function telaCodigos(){return `<div class="card"><h2>🔑 Códigos ${ajuda('codi
  <p class="pequeno" style="text-align:center">Meu código da conta</p>
  <div class="codigo">${esc(codigoConta)}</div>
  <div class="linha">
-  <button class="btn" style="flex:1" onclick="copiarCodigo()">Copiar código</button>
+  <button class="btn" data-tut="copiar" style="flex:1" onclick="copiarCodigo()">Copiar código</button>
   <button class="btn fantasma" onclick="novoCodigo()">Gerar novo</button>
  </div>
  <p class="pequeno">Manda esse código pra outra pessoa conectar na aba Códigos dela. Aí vira uma conta só, e cada lançamento mostra o nome de quem fez.</p>
