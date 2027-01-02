@@ -130,7 +130,7 @@ details.card summary{transition:opacity .15s ease}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v70';
+const VERSAO='margem-v71';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -711,7 +711,6 @@ async function salvarPoupar(){const valor=lerValor('pValor');
  const fonteId=$('pOrigem').value||null;
  if(valor<=0){aviso('Coloca o valor.');return}
  const disponivel=fonteId?saldoFonte(fontes().find(f=>f.id===fonteId)):saldoPrincipal();
- if(valor>disponivel){aviso('Valor maior que o saldo de onde tu escolheu ('+brl(disponivel)+').');return}
  await acao(async()=>{await criarRegistro('poupanca',{valor,fonteId,data:hoje()});fecharFolha()})}
 
 function telaPlanejar(){const pessoas=pessoasPlanejar();const cats=categoriasPlanejar();
