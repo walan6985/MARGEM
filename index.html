@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v56';
+const VERSAO='margem-v57';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -997,6 +997,9 @@ function proximoDas(){const m=meiCfg();const ano=new Date().getFullYear();
   return{chave,rotulo:'DAS '+meses[+mm-1]+'/'+aa,venc,dias,cor}}
  return null}
 let dasTimer=null;
+document.addEventListener('pointerdown',e=>{
+ document.querySelectorAll('.adiantarDas,.detalhesDas').forEach(b=>{
+  if(b.style.display!=='none'&&!b.parentElement.contains(e.target))b.style.display='none'})});
 function segurarDas(el){dasTimer=setTimeout(()=>{const b=el.querySelector('.adiantarDas');if(b)b.style.display='inline-block'},600)}
 function soltarDas(){clearTimeout(dasTimer)}
 function bannerDasHome(){const d=proximoDas();if(!d||d.cor!=='vermelho')return'';
@@ -1019,7 +1022,7 @@ function arquivoDasPagas(){const m=meiCfg();
  ${pagas.map(([chave,v])=>`<div style="border:1px solid #ffffff22;border-radius:12px;padding:10px;margin:8px 0"
    onpointerdown="segurarDasPaga(this)" onpointerup="soltarDasPaga()" onpointerleave="soltarDasPaga()">
   <div class="linha" style="justify-content:space-between"><span>✅ <b>${rotuloDas(chave)}</b></span><b>${brl(v.valor||0)}</b></div>
-  <button class="btn fantasma detalhesDas" style="width:100%;display:none;margin-top:8px" onclick="detalhesDas('${chave}')">Mostrar detalhes</button>
+  <button class="btn fantasma detalhesDas" style="width:auto;display:none;margin:6px auto 0;padding:4px 14px;font-size:13px;opacity:.75" onclick="detalhesDas('${chave}')">Mostrar detalhes</button>
  </div>`).join('')}
  <button class="btn ouro" style="width:100%" onclick="exportarDasPagas()">📄 Exportar todas (documento)</button></div>`}
 function detalhesDas(chave){const m=meiCfg();const v=m.das[chave]||{};
@@ -1081,7 +1084,7 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
   <span>${cores[pd.cor][0]} ${pd.dias<0?'Atrasado há '+Math.abs(pd.dias)+' dia(s)':'faltam '+pd.dias+' dia(s)'}</span></div>
   <p class="pequeno">${cores[pd.cor][2]}${pd.cor==='verde'?' — segura o dedo aqui pra adiantar':''}</p>
   <button class="btn" style="width:100%;display:${pd.cor==='verde'?'none':'block'}" onclick="alternarDas('${pd.chave}')">Marcar pago</button>
-  <button class="btn adiantarDas" style="width:100%;display:none" onclick="alternarDas('${pd.chave}')">Adiantar DAS — marcar pago</button>
+  <button class="btn fantasma adiantarDas" style="width:auto;display:none;margin:6px auto 0;padding:4px 14px;font-size:13px;opacity:.75" onclick="alternarDas('${pd.chave}')">Adiantar DAS — marcar pago</button>
  </div>`:'<p>✅ Todos os DAS do ano pagos.</p>';
  const entradas=transacoes().filter(t=>t.kind==='entrada').slice(-15).reverse();
  return `<div class="card"><h2>🧾 PJ — Meu Negócio (MEI)</h2>
