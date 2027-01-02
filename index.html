@@ -123,7 +123,7 @@ input,textarea,select{user-select:text;-webkit-user-select:text}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v63';
+const VERSAO='margem-v64';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -1126,6 +1126,34 @@ function cardMePagar(){const m=meiCfg();const ret=(m.retiradas||[]).slice(-5).re
  ${ret.map(r=>`<div class="linha" style="justify-content:space-between">
   <span class="pequeno">${r.data} → ${esc(r.destino)}</span><b>${brl(r.valor)}</b></div>`).join('')}</div>`}
 
+
+async function adicionarAReceber(){const valor=lerValor('arValor');
+ const obs=document.getElementById('arObs').value||'A receber';
+ if(valor<=0){aviso('Coloca o valor a receber.');return}
+ const m=meiCfg();m.areceber=m.areceber||[];
+ m.areceber.push({id:Date.now().toString(36),valor,obs,data:hojeISO()});
+ await salvarMei(m)}
+async function recebiPJ(id){const m=meiCfg();const item=(m.areceber||[]).find(x=>x.id===id);if(!item)return;
+ if(!confirm('Recebeu '+brl(item.valor)+' de "'+item.obs+'"? Vai entrar como receita da PJ.'))return;
+ m.areceber=m.areceber.filter(x=>x.id!==id);
+ m.receitas.push({id:Date.now().toString(36),valor:item.valor,data:hojeISO(),desc:item.obs,tipo:'servicos',nota:'sem'});
+ await salvarMei(m)}
+async function apagarAReceber(id){if(!confirm('Excluir esse a receber?'))return;
+ const m=meiCfg();m.areceber=(m.areceber||[]).filter(x=>x.id!==id);await salvarMei(m)}
+function cardAReceber(){const m=meiCfg();const lista=m.areceber||[];
+ const total=lista.reduce((s,x)=>s+ +x.valor,0);
+ return `<div class="card"><h3>⏳ A receber (PJ)</h3>
+ <p style="color:#9aa0a6">Saldo a receber: <b style="color:#9aa0a6">${brl(total)}</b>
+ <span class="pequeno">— ainda não foi pro caixa</span></p>
+ ${lista.map(x=>`<div class="mov"><div style="flex:1;color:#9aa0a6"><b>${esc(x.obs)}</b>
+  <div class="pequeno">${x.data}</div></div>
+  <span style="color:#9aa0a6"><b>${brl(x.valor)}</b></span>
+  <button class="btn verde mini" onclick="recebiPJ('${x.id}')">Recebi</button>
+  <button class="ajuda lixeira" onclick="apagarAReceber('${x.id}')">🗑</button></div>`).join('')}
+ <label>Valor (R$)<input id="arValor" inputmode="decimal" placeholder="300,00"></label>
+ <label>Observação<input id="arObs" placeholder="Cliente / serviço"></label>
+ <button class="btn fantasma" style="width:100%" onclick="adicionarAReceber()">Anotar a receber</button></div>`}
+
 function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  const fat=faturamentoMei(ano),teto=110000,pct=Math.min(100,fat/teto*100);
  const pctIsento={servicos:32,comercio:8,transporte:16}[m.atividade]||32;
@@ -1160,6 +1188,7 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  ${m.receitas.slice(-8).reverse().map(r=>`<div class="linha" style="justify-content:space-between">
   <span>${esc(r.desc)} <span class="pequeno">${r.data} </span></span>
   <span><b>${brl(r.valor)}</b> <button class="btn fantasma lixeira" onclick="apagarReceitaMei('${r.id}')">🗑️</button></span></div>`).join('')}</div>
+ ${cardAReceber()}
  ${cardMePagar()}
  <div class="card"><h3>📅 DAS do mês</h3>${linhasDas}
  <p class="pequeno">Lembretes de vencimento já estão ligados no chat (2 dias antes).</p></div>
