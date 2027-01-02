@@ -130,7 +130,7 @@ details.card summary{transition:opacity .15s ease}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v73';
+const VERSAO='margem-v74';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -921,7 +921,7 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
  const fixoTotal=gf.reduce((s,t)=>s+ +t.valor,0),diarioTotal=gd.reduce((s,t)=>s+ +t.valor,0);
  const comp=totalAnt>0?Math.round((totalGasto-totalAnt)/totalAnt*100):null;
  const linhaHab=(r,v)=>`<div class="mov"><span style="flex:1">${r}</span><b>${v}</b></div>`;
- return `${seletorMes()}<div class="linha"><h2 style="margin:0">Estatísticas</h2>${ajuda('estatisticas')}</div>${estatisticaPJ()}${cardCiclosEmp()}
+ return `${seletorMes()}<div class="linha"><h2 style="margin:0">Estatísticas</h2>${ajuda('estatisticas')}</div>${estatisticaPJ()}
  <div class="card"><h2>📈 Hábitos e monitoramento</h2>
  ${linhaHab('Gasto total '+(noC?'do ciclo':'do mês'),dinheiro(totalGasto))}
  ${linhaHab('Média por dia ('+diasContados+' dias)',dinheiro(diasContados?totalGasto/diasContados:0))}
@@ -964,7 +964,7 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
    `<div class="mov"><span style="flex:1;text-transform:capitalize">${nomeMes(x.m)}</span>
     <span class="pequeno">entrou ${dinheiro(x.e.entrou)} · gastou ${dinheiro(x.e.gastou)} · guardou ${dinheiro(x.e.guardou)}</span></div>`).join('')
    :'<p class="pequeno">Nenhum movimento de renda extra nos últimos 6 meses.</p>'})()}
- </div>`}
+ </div>${cardCiclosEmp()}`}
 
 function telaMeta(){const cfg=config();const guardado=totalGuardado();
  const falta=Math.max(0,cfg.alvo-guardado);
