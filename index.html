@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v30';
+const VERSAO='margem-v31';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -223,7 +223,7 @@ async function carregarTudo(){
  await garantirFixosDoMes();}
 const porTipo=t=>registros.filter(r=>r.tipo===t);
 const transacoes=()=>porTipo('transacao').map(r=>Object.assign({id:r.id,quem:r.criado_por_nome,criadoEm:r.criado_em},r.dados));
-const fontes=()=>porTipo('fonte').map(r=>Object.assign({id:r.id},r.dados));
+const fontes=()=>porTipo('fonte').map(r=>Object.assign({id:r.id,criado_em:r.criado_em},r.dados));
 const bancos=()=>porTipo('banco').map(r=>Object.assign({id:r.id},r.dados));
 const nomeBanco=id=>{const b=bancos().find(x=>x.id===id);return b?b.nome:''};
 function saldoBanco(b){let s=+b.saldo||0;const cfg=config();
@@ -781,6 +781,9 @@ function mapaSetor(lista){const m=new Map();
  for(const t of lista)m.set(t.setor||'Sem setor',(m.get(t.setor||'Sem setor')||0)+ +t.valor);
  return m}
 function extraDoMes(mes){let entrou=0,gastou=0,guardou=0;
+ for(const f of fontes()){const d=f.criado_em?new Date(f.criado_em):null;
+  const mf=d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):null;
+  if(mf===mes)entrou+=+f.saldoInicial||0}
  for(const t of transacoes()){if(!t.fonteId||mesDe(t.data)!==mes)continue;
   if(t.kind==='entrada')entrou+=+t.valor;else gastou+=+t.valor}
  for(const p of poupancas())if(p.fonteId&&mesDe(p.data)===mes)guardou+=+p.valor;
@@ -846,6 +849,7 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
  <div style="border-top:1px solid rgba(255,255,255,.12);margin:10px 0;padding-top:10px">
  ${linhaHab('Saldo total das fontes (hoje)',dinheiro(totalExtra()))}
  <div class="pequeno">É tudo que tem nas fontes juntas, desde o começo — não é só deste mês.</div>
+ ${fontes().map(f=>linhaHab('&nbsp;&nbsp;· '+esc(f.nome),dinheiro(saldoFonte(f)))).join('')}
  </div>
  ${(()=>{const linhas=[5,4,3,2,1,0].map(n=>{const m=somaMes(mesSel,-n);return{m,e:extraDoMes(m)}})
    .filter(x=>x.e.entrou||x.e.gastou||x.e.guardou);
