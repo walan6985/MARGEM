@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v32';
+const VERSAO='margem-v33';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -958,29 +958,37 @@ function abrirAjustarMes(){abrirFolha(`<h2>🗓️ Ajustar mês</h2>
  <p class="pequeno">Começou a anotar num mês, mas vale pra outro? Move os lançamentos daqui pra lá. O dia fica o mesmo, e fixo que já existe no mês novo não duplica.</p>
  <label>Mover lançamentos de</label><select id="ajDe">${opcoesMes(somaMes(mesAtual(),-1))}</select>
  <label>Para</label><select id="ajPara">${opcoesMes(mesAtual())}</select>
+ <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:10px 0">
+ <input type="checkbox" id="ajSubstituir" style="width:20px;height:20px;flex:none">
+ <span>O mês de destino <b>não</b> tem salário nem gastos novos: apaga os fixos que o app gerou lá e move tudo do mês de origem.</span></label>
  <button class="btn" style="width:100%" onclick="conferirAjustarMes()">Conferir</button>
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
-function itensAjuste(de,para){
+function itensAjuste(de,para,substituir){
  const jaTem=new Set(transacoes().filter(t=>t.recorrenteId&&t.mesRef===para).map(t=>t.recorrenteId));
  const lanc=registros.filter(r=>(r.tipo==='transacao'||r.tipo==='poupanca')&&mesDe(r.dados.data)===de
-  &&!(r.dados.recorrenteId&&jaTem.has(r.dados.recorrenteId)));
- const pulados=registros.filter(r=>r.tipo==='transacao'&&mesDe(r.dados.data)===de
+  &&(substituir||!(r.dados.recorrenteId&&jaTem.has(r.dados.recorrenteId))));
+ const pulados=substituir?0:registros.filter(r=>r.tipo==='transacao'&&mesDe(r.dados.data)===de
   &&r.dados.recorrenteId&&jaTem.has(r.dados.recorrenteId)).length;
+ const gerados=substituir?registros.filter(r=>r.tipo==='transacao'&&r.dados.recorrenteId&&r.dados.mesRef===para):[];
  const fts=fontes().filter(f=>{const d=f.criado_em?new Date(f.criado_em):null;
   const mf=d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):null;
   return (f.mesEntrada||mf)===de});
- return{lanc,fts,pulados}}
+ return{lanc,fts,pulados,gerados}}
 function conferirAjustarMes(){const de=$('ajDe').value,para=$('ajPara').value;
  if(de===para){aviso('Escolhe dois meses diferentes.');return}
- const{lanc,fts,pulados}=itensAjuste(de,para);
- if(!lanc.length&&!fts.length){aviso('Não tem lançamento em '+nomeMes(de)+' pra mover.');return}
+ const substituir=$('ajSubstituir').checked;
+ const{lanc,fts,pulados,gerados}=itensAjuste(de,para,substituir);
+ if(!lanc.length&&!fts.length&&!gerados.length){aviso('Não tem lançamento em '+nomeMes(de)+' pra mover.');return}
  abrirFolha(`<h2>Mover de ${nomeMes(de)} para ${nomeMes(para)}?</h2>
  <p>Vão mover <b>${lanc.length} lançamento(s)</b>${fts.length?' e a entrada de <b>'+fts.length+' fonte(s)</b> ('+fts.map(f=>esc(f.nome)).join(', ')+')':''}.</p>
+ ${gerados.length?`<p class="pequeno">E vão apagar <b>${gerados.length} fixo(s)</b> que o app gerou em ${nomeMes(para)} (salário/gastos novos que não existem). Os fixos voltam normal no mês seguinte.</p>`:''}
  ${pulados?`<p class="pequeno">${pulados} fixo(s) já existem em ${nomeMes(para)} e ficam onde estão, pra não duplicar.</p>`:''}
- <button class="btn" style="width:100%" onclick="executarAjustarMes('${de}','${para}')">Mover</button>
+ <button class="btn" style="width:100%" onclick="executarAjustarMes('${de}','${para}',${substituir})">Mover</button>
  <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
-async function executarAjustarMes(de,para){await acao(async()=>{
- const{lanc,fts}=itensAjuste(de,para);
+async function executarAjustarMes(de,para,substituir){await acao(async()=>{
+ const{lanc,fts,gerados}=itensAjuste(de,para,substituir);
+ for(const r of gerados){await criarRegistro('fixoExcluido',{recorrenteId:r.dados.recorrenteId,mesRef:para});
+  await apagarRegistro(r.id)}
  const[a,mm]=para.split('-').map(Number);const ultimo=new Date(a,mm,0).getDate();
  for(const r of lanc){const dia=Math.min(+String(r.dados.data).slice(8,10)||1,ultimo);
   const dados=Object.assign({},r.dados,{data:para+'-'+String(dia).padStart(2,'0')});
