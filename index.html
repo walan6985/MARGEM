@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v38';
+const VERSAO='margem-v39';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -394,7 +394,7 @@ function cabecalho(){return `<header><div class="logo">Margem<b>.</b></div>
  <button class="icone" onclick="olhoAberto=!olhoAberto;localStorage.setItem('margem-olho',olhoAberto?'1':'0');render()" aria-label="Mostrar ou ocultar saldos">${olhoAberto?'👁️':'🙈'}</button>
  <button class="icone" onclick="aba='config';render()" aria-label="Configurações">⚙️</button></header>`}
 function navHTML(){const itens=[['inicio','🏠','Início'],['bancos','🏦','Bancos'],['fontes','💙','Fontes'],
- ['planejar','🛒','Planejar'],['estatisticas','📊','Estatísticas'],['meta','🎯','Meta'],['codigos','🔑','Códigos']];
+ ['planejar','🛒','Planejar'],['estatisticas','📊','Estatísticas'],['meta','🎯','Meta'],['mei','🧾','MEI'],['codigos','🔑','Códigos']];
  return `<nav>${itens.map(([a,i,n])=>`<button class="${aba===a?'sel':''}" onclick="aba='${a}';render()"><span>${i}</span>${n}</button>`).join('')}</nav>`}
 function seletorMes(){return `<div class="linha" style="margin:6px 0">
  <button class="btn fantasma mini" onclick="mesSel=somaMes(mesSel,-1);render()">◀</button>
@@ -933,6 +933,97 @@ async function salvarConfig(){const dados=Object.assign({},config(),{alvo:lerVal
   if(c)await atualizarRegistro(c.id,dados);else await criarRegistro('config',dados)});
  aviso('Simulação salva ✓ Alvo '+brl(config().alvo)+' · guardar '+brl(config().guardarMes)+'/mês.')}
 
+
+/* ---------- setor MEI ---------- */
+const hojeISO=()=>new Date().toISOString().slice(0,10);
+function meiCfg(){return Object.assign({atividade:'servicos',das:{},marcados:[],receitas:[],despesas:0,funcionario:false},config().mei||{})}
+async function salvarMei(novo){await acao(async()=>{const c=porTipo('config')[0];
+ const dados=Object.assign({},config(),{mei:novo});
+ if(c)await atualizarRegistro(c.id,dados);else await criarRegistro('config',dados)})}
+function faturamentoMei(ano){const m=meiCfg();let total=0;
+ for(const r of m.receitas)if((r.data||'').startsWith(ano))total+=+r.valor||0;
+ for(const t of transacoes())if(t.kind==='entrada'&&m.marcados.includes(t.id)&&(t.data||'').startsWith(ano))total+=+t.valor||0;
+ return total}
+async function alternarMarcadoMei(id){const m=meiCfg();
+ m.marcados=m.marcados.includes(id)?m.marcados.filter(x=>x!==id):[...m.marcados,id];await salvarMei(m)}
+async function adicionarReceitaMei(){const valor=lerValor('meiValor');if(!valor)return aviso('Coloca o valor da receita.');
+ const m=meiCfg();m.receitas=[...m.receitas,{id:Date.now()+'',valor,data:document.getElementById('meiData').value||hojeISO(),
+ desc:document.getElementById('meiDesc').value||'Receita MEI',
+ tipo:document.getElementById('meiTipo').value,nota:document.getElementById('meiNota').value}];
+ await salvarMei(m);aviso('Receita MEI lançada ✓')}
+async function apagarReceitaMei(id){const m=meiCfg();m.receitas=m.receitas.filter(r=>r.id!==id);await salvarMei(m)}
+async function alternarDas(chave){const m=meiCfg();const atual=m.das[chave];
+ if(atual&&atual.pago){if(!confirm('Desmarcar o DAS de '+chave+' como pago?'))return;m.das[chave]={pago:false}}
+ else{const v=prompt('Valor pago do DAS de '+chave+' (R$):','86,05');if(v===null)return;
+  m.das[chave]={pago:true,valor:parseFloat(String(v).replace(',','.'))||86.05,data:hojeISO()}}
+ await salvarMei(m)}
+async function salvarMeiConfig(){const m=meiCfg();
+ m.atividade=document.getElementById('meiAtividade').value;
+ m.despesas=lerValor('meiDespesas')||0;
+ m.funcionario=document.getElementById('meiFuncionario').checked;
+ await salvarMei(m);aviso('MEI salvo ✓')}
+function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
+ const fat=faturamentoMei(ano),teto=110000,pct=Math.min(100,fat/teto*100);
+ const pctIsento={servicos:32,comercio:8,transporte:16}[m.atividade]||32;
+ const dasPagos=Object.entries(m.das).filter(([k,v])=>k.startsWith(ano)&&v.pago)
+   .reduce((s,[,v])=>s+(+v.valor||0),0);
+ const lucro=Math.max(0,fat-dasPagos-(+m.despesas||0));
+ const isento=lucro*pctIsento/100,tributavel=Math.max(0,lucro-isento);
+ const meses=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+ const linhasDas=[ano-1+'-12',...meses.map((_,i)=>ano+'-'+String(i+1).padStart(2,'0'))].map(chave=>{
+  const[aa,mm]=chave.split('-');const venc=new Date(+aa,+mm,20);
+  const st=m.das[chave]&&m.das[chave].pago?'✅ Pago '+brl(m.das[chave].valor)
+   :(new Date()>venc?'🔴 Atrasado':'🟡 Em aberto');
+  return `<div class="linha" style="justify-content:space-between"><span>DAS ${meses[+mm-1]}/${aa} <span class="pequeno">(vence ${String(venc.getDate()).padStart(2,'0')}/${String(venc.getMonth()+1).padStart(2,'0')})</span></span>
+  <span>${st} <button class="btn fantasma" onclick="alternarDas('${chave}')">${m.das[chave]&&m.das[chave].pago?'Desmarcar':'Marcar pago'}</button></span></div>`}).join('');
+ const entradas=transacoes().filter(t=>t.kind==='entrada').slice(-15).reverse();
+ return `<div class="card"><h2>🧾 Meu Negócio (MEI)</h2>
+ <p class="pequeno">Separa o dinheiro do MEI do pessoal: marca as entradas que são do negócio e o app soma o faturamento do ano pra DASN e pro IRPF.</p>
+ <h3>Termômetro do teto ${ano}</h3>
+ <p><b>${brl(fat)}</b> de ${brl(teto)} (${pct.toFixed(1).replace('.',',')}%)</p>
+ <div style="background:#ffffff22;border-radius:99px;height:14px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${pct>90?'#ff5a5a':'#37d67a'}"></div></div>
+ <p class="pequeno">Teto informado de R$ 110 mil/ano a partir de 2027 — conferir o vigente no portal do MEI.</p></div>
+ <div class="card"><h3>➕ Receita do MEI</h3>
+ <label>Valor (R$)<input id="meiValor" inputmode="decimal" placeholder="150,00"></label>
+ <label>Data<input id="meiData" type="date" value="${hojeISO()}"></label>
+ <label>Descrição<input id="meiDesc" placeholder="Serviço / venda"></label>
+ <label>Tipo<select id="meiTipo"><option value="servicos">Prestação de serviços</option>
+ <option value="comercio">Comércio/Indústria</option></select></label>
+ <label>Nota fiscal<select id="meiNota"><option value="sem">Sem nota</option>
+ <option value="com">Com nota</option></select></label>
+ <button class="btn" style="width:100%" onclick="adicionarReceitaMei()">Lançar receita MEI</button>
+ ${m.receitas.slice(-8).reverse().map(r=>`<div class="linha" style="justify-content:space-between">
+  <span>${esc(r.desc)} <span class="pequeno">${r.data} · ${r.tipo==='servicos'?'Serviços':'Comércio'} · ${r.nota==='com'?'com nota':'sem nota'}</span></span>
+  <span><b>${brl(r.valor)}</b> <button class="btn fantasma" onclick="apagarReceitaMei('${r.id}')">🗑️</button></span></div>`).join('')}</div>
+ <div class="card"><h3>Entradas do app que são do MEI</h3>
+ <p class="pequeno">Marca só o que é faturamento do negócio. Salário pessoal não entra.</p>
+ ${entradas.map(t=>`<label class="linha" style="justify-content:space-between">
+  <span><input type="checkbox" ${m.marcados.includes(t.id)?'checked':''} onchange="alternarMarcadoMei('${t.id}')">
+  ${esc(t.setor||'Entrada')} <span class="pequeno">${t.data||''}</span></span><b>${brl(t.valor)}</b></label>`).join('')||'<p class="pequeno">Nenhuma entrada ainda.</p>'}</div>
+ <div class="card"><h3>📅 DAS mês a mês</h3>${linhasDas}
+ <p class="pequeno">Lembretes de vencimento já estão ligados no chat (2 dias antes).</p></div>
+ <div class="card"><h3>⚙️ Atividade e despesas</h3>
+ <label>Atividade (define o lucro isento)<select id="meiAtividade">
+ <option value="servicos" ${m.atividade==='servicos'?'selected':''}>Serviços — 32% isento</option>
+ <option value="comercio" ${m.atividade==='comercio'?'selected':''}>Comércio/Indústria — 8% isento</option>
+ <option value="transporte" ${m.atividade==='transporte'?'selected':''}>Transporte de passageiros — 16% isento</option></select></label>
+ <label>Despesas do negócio no ano (R$, fora o DAS)<input id="meiDespesas" inputmode="decimal" value="${m.despesas||''}"></label>
+ <label class="linha"><input type="checkbox" id="meiFuncionario" ${m.funcionario?'checked':''}> Tive funcionário no ano</label>
+ <button class="btn" style="width:100%" onclick="salvarMeiConfig()">Salvar</button></div>
+ <div class="card"><h3>🧮 Lucro isento x tributável (${ano})</h3>
+ <p>Faturamento bruto: <b>${brl(fat)}</b><br>DAS pagos: <b>${brl(dasPagos)}</b> · Despesas: <b>${brl(m.despesas||0)}</b><br>
+ Lucro líquido: <b>${brl(lucro)}</b><br>
+ Parcela isenta (${pctIsento}%): <b>${brl(isento)}</b><br>
+ Parcela tributável: <b>${brl(tributavel)}</b></p>
+ <p class="pequeno">${tributavel>60000?'⚠️ Passou de R$ 60 mil tributáveis: provavelmente precisa declarar IRPF.'
+ :'✅ Abaixo de R$ 60 mil tributáveis: pelo MEI, sem obrigação de IRPF (conferir outras rendas).'}</p></div>
+ <div class="card"><h3>📄 Fechamento anual</h3>
+ <p><b>DASN-SIMEI</b> — digita no portal:<br>Receita bruta total: <b>${brl(fat)}</b><br>
+ Teve funcionário: <b>${m.funcionario?'Sim':'Não'}</b></p>
+ <p><b>Espelho IRPF</b>:<br>Rendimentos isentos (lucro MEI): <b>${brl(isento)}</b><br>
+ Rendimentos tributáveis (MEI): <b>${brl(tributavel)}</b></p>
+ <p class="pequeno">Números de apoio — conferir com os informes antes de entregar qualquer declaração.</p></div>`}
+
 function telaCodigos(){return `<div class="card"><h2>🔑 Códigos ${ajuda('codigos')}</h2>
  <p class="pequeno" style="text-align:center">Meu código da conta</p>
  <div class="codigo">${esc(codigoConta)}</div>
@@ -1169,7 +1260,7 @@ function render(){aplicarTema();
   :`<main><div style="margin-top:90px;text-align:center"><div class="logo" style="font-size:34px">Margem<b>.</b></div></div></main>`;return}
  if(!usuario){$('raiz').innerHTML=telaAuthHTML();return}
  const telas={inicio:telaInicio,bancos:telaBancos,fontes:telaFontes,planejar:telaPlanejar,
-  estatisticas:telaEstatisticas,meta:telaMeta,codigos:telaCodigos,config:telaConfig};
+  estatisticas:telaEstatisticas,meta:telaMeta,mei:telaMei,codigos:telaCodigos,config:telaConfig};
  $('raiz').innerHTML=cabecalho()+'<main>'+(telas[aba]||telaInicio)()+'</main>'+navHTML()}
 (async function iniciar(){render();
  if(usuario&&token){try{await carregarTudo();erroAuth=''}catch(e){
