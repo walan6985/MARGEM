@@ -119,7 +119,7 @@ color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;flex:none;paddi
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v34';
+const VERSAO='margem-v35';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -127,6 +127,7 @@ const brl=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const mesDe=data=>String(data||'').slice(0,7);
 const mesLanc=x=>x.mesGestao||mesDe(x.data);
+const mesGestaoAtual=()=>config().mesAberto||mesAtual();
 const mesAtual=()=>hoje().slice(0,7);
 const nomeMes=m=>{const[a,mm]=m.split('-');return['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+mm-1]+'/'+a};
 function somaMes(m,n){const[a,mm]=m.split('-').map(Number);const d=new Date(a,mm-1+n,1);
@@ -137,7 +138,7 @@ let token=localStorage.getItem('margem-token')||null;
 let refresh=localStorage.getItem('margem-refresh')||null;
 let usuario=null;try{usuario=JSON.parse(localStorage.getItem('margem-user')||'null')}catch(e){}
 let conta=null,codigoConta='',membros=[],registros=[];
-let aba='inicio',mesSel=mesAtual(),olhoAberto=localStorage.getItem('margem-olho')!=='0';
+let aba='inicio',mesSel=mesAtual(),mesSelDefinido=false,olhoAberto=localStorage.getItem('margem-olho')!=='0';
 let tema=localStorage.getItem('margem-tema')||'escuro';
 let corLetra=localStorage.getItem('margem-cor-letra')||'';
 let corBotao=localStorage.getItem('margem-cor-botao')||'';
@@ -221,6 +222,7 @@ async function carregarTudo(){
  const linha=Array.isArray(r)?r[0]:r;conta=linha.conta_id;codigoConta=linha.codigo;
  membros=await sb('margem_membros?select=user_id,nome,email&order=criado_em')||[];
  registros=await sb('margem_registros?select=*&order=criado_em.asc&limit=5000')||[];
+ if(!mesSelDefinido){mesSel=mesGestaoAtual();mesSelDefinido=true}
  await garantirFixosDoMes();}
 const porTipo=t=>registros.filter(r=>r.tipo===t);
 const transacoes=()=>porTipo('transacao').map(r=>Object.assign({id:r.id,quem:r.criado_por_nome,criadoEm:r.criado_em},r.dados));
@@ -261,7 +263,7 @@ function meuNome(){const m=membros.find(x=>x.user_id===(usuario&&usuario.id));
  return (m&&m.nome)||(usuario&&usuario.user_metadata&&usuario.user_metadata.nome)||
   primeiroNome(usuario&&usuario.email)||''}
 
-async function garantirFixosDoMes(){const mes=mesAtual();
+async function garantirFixosDoMes(){const mes=mesGestaoAtual();if(mes!==mesAtual())return;
  const excluidos=new Set(porTipo('fixoExcluido').map(r=>r.dados.recorrenteId+'|'+r.dados.mesRef));
  const existentes=new Set(transacoes().filter(t=>t.recorrenteId).map(t=>t.recorrenteId+'|'+t.mesRef));
  for(const rec of recorrentes()){if(!rec.ativo)continue;
@@ -412,9 +414,9 @@ function telaInicio(){const lista=numeradas(mesSel);
  return `${seletorMes()}
  <div class="card"><div class="linha"><span class="pequeno">Saldo principal</span>${ajuda('inicio')}</div>
  <div class="saldo">${dinheiro(saldoPrincipalAte(mesSel))}</div>
- ${mesSel!==mesAtual()?`<div class="pequeno">fechamento de ${nomeMes(mesSel)}</div>`:''}
+ ${mesSel!==mesGestaoAtual()?`<div class="pequeno">fechamento de ${nomeMes(mesSel)}</div>`:''}
  ${nomeBanco(config().bancoSaldo)?`<div class="pequeno">🏦 está no banco: <b>${esc(nomeBanco(config().bancoSaldo))}</b></div>`:''}
- ${mesSel===mesAtual()&&debitoPoupanca()>0?`<div class="erro" style="margin:10px 0">⚠️ Débito com a poupança pra devolver
+ ${mesSel===mesGestaoAtual()&&debitoPoupanca()>0?`<div class="erro" style="margin:10px 0">⚠️ Débito com a poupança pra devolver
   <button class="btn ouro mini" style="margin-left:8px" onclick="abrirDevolverPoupanca()">Devolver</button></div>`:''}
  <div class="grandes">
   <button class="grande entrada" onclick="abrirLancamento('entrada')">＋ ENTRADA</button>
@@ -796,7 +798,7 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
  const ef=lista.filter(t=>t.kind==='entrada'&&t.fixo&&!t.fonteId);
  const atual=extraDoMes(mesSel),anterior=extraDoMes(somaMes(mesSel,-1));
  const inicial=fontes().reduce((s,f)=>s+(+f.saldoInicial||0),0);
- const entrouTotal=atual.entrou+(mesSel===mesAtual()?inicial:0);
+ const entrouTotal=atual.entrou+(mesSel===mesGestaoAtual()?inicial:0);
  const maior=Math.max(entrouTotal,atual.gastou,atual.guardou,totalExtra(),1);
  const barraExtra=(rotulo,v)=>`<div class="linha"><span style="width:74px" class="pequeno">${rotulo}</span>
   <div class="barra" style="flex:1"><i class="azul" style="width:${Math.min(100,v/maior*100)}%"></i></div>
@@ -808,7 +810,7 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
  const totalAnt=ant.reduce((s,t)=>s+ +t.valor,0);
  const [ano,mm]=mesSel.split('-').map(Number);
  const diasMes=new Date(ano,mm,0).getDate();
- const diasContados=mesSel===mesAtual()?new Date().getDate():diasMes;
+ const diasContados=mesSel===mesGestaoAtual()?new Date().getDate():diasMes;
  const porSetor=[...mapaSetor(gastos).entries()].sort((a,b)=>b[1]-a[1]);
  const porDia=new Map();gastos.forEach(t=>porDia.set(t.data,(porDia.get(t.data)||0)+ +t.valor));
  const maiorDia=[...porDia.entries()].sort((a,b)=>b[1]-a[1])[0];
@@ -976,9 +978,57 @@ async function executarRestaurarDatas(){await acao(async()=>{
  fecharFolha()});
  aviso('Pronto ✓ Datas originais restauradas, contando no mesmo mês.')}
 
+
+function itensManterAberto(mes){
+ const gerados=mesAtual()!==mes?registros.filter(r=>r.tipo==='transacao'&&r.dados.recorrenteId&&r.dados.mesRef===mesAtual()):[];
+ const voltar=registros.filter(r=>{
+  if(r.tipo!=='transacao'&&r.tipo!=='poupanca')return false;
+  if(mesLanc(r.dados)===mes||!r.criado_em)return false;
+  const d=new Date(r.criado_em);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')===mes});
+ return{gerados,voltar}}
+function conferirManterAberto(){const mes=$('ajAberto').value;
+ const{gerados,voltar}=itensManterAberto(mes);
+ abrirFolha(`<h2>Manter ${nomeMes(mes)} aberto?</h2>
+ <p>Tudo continua em <b>${nomeMes(mes)}</b>, com a data original, como se o mês não tivesse fechado.</p>
+ ${voltar.length?`<p class="pequeno">${voltar.length} lançamento(s) voltam a contar em ${nomeMes(mes)}.</p>`:''}
+ ${gerados.length?`<p class="pequeno">${gerados.length} fixo(s) gerados em ${nomeMes(mesAtual())} serão apagados (salário/gastos novos que não existem).</p>`:''}
+ <button class="btn" style="width:100%" onclick="executarManterAberto('${mes}')">Manter aberto</button>
+ <button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharFolha()">Cancelar</button>`)}
+async function salvarMesAberto(mes){const dados=Object.assign({},config(),{mesAberto:mes});
+ const c=porTipo('config')[0];
+ if(c)await atualizarRegistro(c.id,dados);else await criarRegistro('config',dados)}
+async function executarManterAberto(mes){await acao(async()=>{
+ const{gerados,voltar}=itensManterAberto(mes);
+ for(const r of gerados){await criarRegistro('fixoExcluido',{recorrenteId:r.dados.recorrenteId,mesRef:mesAtual()});
+  await apagarRegistro(r.id)}
+ for(const r of voltar){const[a,mm]=mes.split('-').map(Number);
+  const ultimo=new Date(a,mm,0).getDate();
+  const dia=Math.min(+String(r.dados.data).slice(8,10)||1,ultimo);
+  const dados=Object.assign({},r.dados,{data:mes+'-'+String(dia).padStart(2,'0'),mesGestao:mes});
+  if(dados.recorrenteId)dados.mesRef=mes;
+  await atualizarRegistro(r.id,dados)}
+ for(const f of fontes()){if(f.mesEntrada&&f.mesEntrada!==mes&&f.criado_em){
+  const d=new Date(f.criado_em);
+  if(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')===mes){
+   const r=registros.find(x=>x.id===f.id);
+   await atualizarRegistro(f.id,Object.assign({},r.dados,{mesEntrada:mes}))}}}
+ await salvarMesAberto(mes);mesSel=mes;fecharFolha()});
+ aviso('Pronto ✓ '+nomeMes(mes)+' continua aberto, tudo nele com a data original.')}
+async function fecharMesAberto(){await acao(async()=>{
+ await salvarMesAberto('');mesSel=mesAtual();await garantirFixosDoMes();fecharFolha()});
+ aviso('Mês fechado ✓ Agora o app segue o mês do calendário.')}
+
 function opcoesMes(sel){let h='';for(let n=-12;n<=2;n++){const m=somaMes(mesAtual(),n);
  h+=`<option value="${m}" ${m===sel?'selected':''}>${nomeMes(m)}</option>`}return h}
 function abrirAjustarMes(){abrirFolha(`<h2>🗓️ Ajustar mês</h2>
+ <div style="background:rgba(255,255,255,.06);border-radius:14px;padding:12px;margin-bottom:12px">
+ <b>Mês que continua aberto</b>
+ <p class="pequeno">O salário chegou no fim do mês e o mês não fechou? Mantém ele aberto: tudo continua contando nele, com a data original, e o app não gera salário/gastos novos no mês do calendário.</p>
+ <label>Mês aberto</label><select id="ajAberto">${opcoesMes(config().mesAberto||somaMes(mesAtual(),-1))}</select>
+ <button class="btn" style="width:100%" onclick="conferirManterAberto()">Manter esse mês aberto</button>
+ ${config().mesAberto?`<button class="btn fantasma" style="width:100%;margin-top:9px" onclick="fecharMesAberto()">Fechar ${nomeMes(config().mesAberto)} e voltar ao mês do calendário</button>`:''}
+ </div>
  <p class="pequeno">Começou a anotar num mês, mas vale pra outro? Move os lançamentos daqui pra lá mantendo a data original de cada gasto — só muda o mês em que ele conta. Fixo que já existe no mês novo não duplica.</p>
  <label>Mover lançamentos de</label><select id="ajDe">${opcoesMes(somaMes(mesAtual(),-1))}</select>
  <label>Para</label><select id="ajPara">${opcoesMes(mesAtual())}</select>
