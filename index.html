@@ -123,7 +123,7 @@ input,textarea,select{user-select:text;-webkit-user-select:text}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v64';
+const VERSAO='margem-v65';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -259,14 +259,26 @@ const planejados=()=>porTipo('planejado').map(r=>Object.assign({id:r.id,quem:r.c
 const recorrentes=()=>porTipo('recorrente').map(r=>Object.assign({id:r.id},r.dados));
 function config(){const c=porTipo('config')[0];
  return Object.assign({alvo:500000,guardarMes:1000,salario:0,diaGuardar:5,rendimento:0,bancoSaldo:'',bancoPoupanca:''},c?c.dados:{})}
+async function registrarAcao(texto){try{const r=await sb('margem_registros',{method:'POST',
+ body:{conta_id:conta,tipo:'acao',dados:{texto,data:hojeISO(),hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})},
+ criado_por:usuario.id,criado_por_nome:meuNome()}});const novo=Array.isArray(r)?r[0]:r;if(novo)registros.push(novo)}catch(e){}}
 async function criarRegistro(tipo,dados){const nome=meuNome();
  const r=await sb('margem_registros',{method:'POST',body:{conta_id:conta,tipo,dados,
   criado_por:usuario.id,criado_por_nome:nome}});
- const novo=Array.isArray(r)?r[0]:r;registros.push(novo);return novo}
+ const novo=Array.isArray(r)?r[0]:r;registros.push(novo);
+ if(tipo==='transacao')registrarAcao((dados.kind==='entrada'?'Entrada':'Saída')+': '+(dados.setor||'')+' '+brl(dados.valor));
+ else if(tipo==='planejado')registrarAcao('Planejou: '+(dados.descricao||dados.categoria||'')+' '+brl(dados.valor));
+ else if(tipo==='poupanca')registrarAcao('Guardou na poupança: '+brl(dados.valor));
+ else if(tipo==='fonte')registrarAcao('Criou fonte: '+dados.nome);
+ else if(tipo==='banco')registrarAcao('Criou banco: '+dados.nome);
+ return novo}
 async function atualizarRegistro(id,dados){const r=await sb('margem_registros?id=eq.'+id,
  {method:'PATCH',body:{dados}});const novo=Array.isArray(r)?r[0]:r;
  const i=registros.findIndex(x=>x.id===id);if(i>=0&&novo)registros[i]=novo;return novo}
-async function apagarRegistro(id){await sb('margem_registros?id=eq.'+id,{method:'DELETE'});
+async function apagarRegistro(id){const reg=registros.find(x=>x.id===id);
+ await sb('margem_registros?id=eq.'+id,{method:'DELETE'});
+ if(reg&&reg.tipo!=='acao')registrarAcao('Excluiu '+reg.tipo+': '+((reg.dados&&(reg.dados.setor||reg.dados.descricao||reg.dados.nome||reg.dados.categoria))||'')+
+  (reg.dados&&reg.dados.valor?' '+brl(reg.dados.valor):''));
  registros=registros.filter(x=>x.id!==id)}
 function meuNome(){const m=membros.find(x=>x.user_id===(usuario&&usuario.id));
  return (m&&m.nome)||(usuario&&usuario.user_metadata&&usuario.user_metadata.nome)||
@@ -981,7 +993,7 @@ async function alternarDas(chave){const m=meiCfg();const atual=m.das[chave];
   const card=document.querySelector('.adiantarDas')?.parentElement;
   if(card){card.style.transition='all .7s ease';card.style.transform='translateY(60px)';
    card.style.opacity='0';await new Promise(r=>setTimeout(r,720))}}
- await salvarMei(m)}
+ await salvarMei(m);registrarAcao((m.das[chave]&&m.das[chave].pago?'Marcou DAS pago: ':'Desmarcou DAS: ')+chave)}
 async function salvarMeiConfig(){const m=meiCfg();
  m.atividade=document.getElementById('meiAtividade').value;
  m.despesas=lerValor('meiDespesas')||0;
@@ -1021,7 +1033,11 @@ function proximoDas(){const m=meiCfg();const ano=new Date().getFullYear();
   const cor=dias<=7?'vermelho':dias<=15?'amarelo':'verde';
   return{chave,rotulo:'DAS '+meses[+mm-1]+'/'+aa,venc,dias,cor}}
  return null}
-let dasTimer=null,lixTimer=null,lixSegurou=false;
+let dasTimer=null,lixTimer=null,lixSegurou=false,arTimer=null;
+document.addEventListener('pointerdown',e=>{
+ const item=e.target.closest('.areceber-item');if(!item)return;
+ arTimer=setTimeout(()=>{lixSegurou=true;const o=item.querySelector('.opcoesAR');if(o)o.style.display='inline-flex'},600)});
+document.addEventListener('pointerup',()=>clearTimeout(arTimer));
 document.addEventListener('pointerdown',e=>{
  const alvo=e.target.closest('.mov,.card');if(!alvo)return;
  const lix=alvo.querySelector(':scope .lixeira');if(!lix)return;
@@ -1145,11 +1161,13 @@ function cardAReceber(){const m=meiCfg();const lista=m.areceber||[];
  return `<div class="card"><h3>⏳ A receber (PJ)</h3>
  <p style="color:#9aa0a6">Saldo a receber: <b style="color:#9aa0a6">${brl(total)}</b>
  <span class="pequeno">— ainda não foi pro caixa</span></p>
- ${lista.map(x=>`<div class="mov"><div style="flex:1;color:#9aa0a6"><b>${esc(x.obs)}</b>
+ <p class="pequeno">Segura o dedo num item pra marcar recebido ou cancelar.</p>
+ ${lista.map(x=>`<div class="mov areceber-item"><div style="flex:1;color:#9aa0a6"><b>${esc(x.obs)}</b>
   <div class="pequeno">${x.data}</div></div>
   <span style="color:#9aa0a6"><b>${brl(x.valor)}</b></span>
-  <button class="btn verde mini" onclick="recebiPJ('${x.id}')">Recebi</button>
-  <button class="ajuda lixeira" onclick="apagarAReceber('${x.id}')">🗑</button></div>`).join('')}
+  <span class="opcoesAR" style="display:none">
+  <button class="btn mini" style="background:#2563eb;color:#fff" onclick="recebiPJ('${x.id}')">Recebido</button>
+  <button class="btn fantasma mini" onclick="apagarAReceber('${x.id}')">Cancelar</button></span></div>`).join('')}
  <label>Valor (R$)<input id="arValor" inputmode="decimal" placeholder="300,00"></label>
  <label>Observação<input id="arObs" placeholder="Cliente / serviço"></label>
  <button class="btn fantasma" style="width:100%" onclick="adicionarAReceber()">Anotar a receber</button></div>`}
@@ -1379,6 +1397,21 @@ async function executarAjustarMes(de,para,substituir){await acao(async()=>{
  mesSel=para;fecharFolha()});
  aviso('Pronto ✓ Lançamentos de '+nomeMes(de)+' agora estão em '+nomeMes(para)+'.')}
 
+
+function cardUltimasAcoes(){const acoes=registros.filter(r=>r.tipo==='acao').slice().reverse();
+ return `<details class="card"><summary style="font-size:18px;font-weight:700;cursor:pointer">🕘 Últimas ações na conta (${acoes.length}) ▸</summary>
+ ${acoes.length?acoes.map(r=>`<div class="mov"><div style="flex:1">${esc(r.dados.texto)}
+  <div class="pequeno">${r.dados.data||''} ${r.dados.hora||''} · ${esc(r.criado_por_nome||'')}</div></div></div>`).join('')
+ :'<p class="pequeno">Nenhuma ação registrada ainda.</p>'}
+ <button class="btn fantasma mini" style="display:block;margin:8px auto 0;padding:4px 14px;font-size:13px;opacity:.8" onclick="apagarHistoricoAcoes()">Apagar histórico</button></details>`}
+async function apagarHistoricoAcoes(){const senha=prompt('Senha do app pra apagar o histórico:');
+ if(senha===null)return;
+ try{await sbAuth('token?grant_type=password',{email:usuario.email,password:senha})}
+ catch(e){aviso('Senha errada. Histórico não apagado.');return}
+ await acao(async()=>{for(const r of registros.filter(x=>x.tipo==='acao'))
+  await sb('margem_registros?id=eq.'+r.id,{method:'DELETE'});
+  registros=registros.filter(x=>x.tipo!=='acao')})}
+
 function telaConfig(){return `<div class="card"><h2>⚙️ Configurações</h2>
  <label>Fundo</label><div class="chips">
   <button class="chip ${tema==='escuro'?'sel':''}" onclick="tema='escuro';localStorage.setItem('margem-tema',tema);aplicarTema();render()">Escuro</button>
@@ -1391,7 +1424,7 @@ function telaConfig(){return `<div class="card"><h2>⚙️ Configurações</h2>
  <button class="btn fantasma" style="width:100%;margin-top:10px" onclick="editarPerfil()">✏️ Editar perfil (nome e e-mail)</button>
  <button class="btn vermelho" style="width:100%;margin-top:10px" onclick="sair()">Sair</button>
  <button class="btn fantasma" style="width:100%;margin-top:10px;color:#f87171" onclick="apagarMinhaConta()">🗑 Apagar minha conta e zerar do banco</button>
- <p class="pequeno" style="text-align:center;margin-top:12px">Margem · ${VERSAO}</p></div>`}
+ <p class="pequeno" style="text-align:center;margin-top:12px">Margem · ${VERSAO}</p></div>${cardUltimasAcoes()}`}
 function apagarMinhaConta(){abrirFolha(`<h2>Apagar minha conta?</h2>
  <p>Isso apaga teu acesso e zera teu registro do banco. Se tu for a única pessoa da conta, apaga também todos os lançamentos dela. Não tem volta.</p>
  <button class="btn vermelho" style="width:100%" onclick="confirmarApagarConta()">Apagar pra sempre</button>
