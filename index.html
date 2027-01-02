@@ -123,7 +123,7 @@ input,textarea,select{user-select:text;-webkit-user-select:text}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v60';
+const VERSAO='margem-v61';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -959,7 +959,10 @@ async function apagarReceitaMei(id){if(!confirm('Excluir essa receita?'))return;
 async function alternarDas(chave){const m=meiCfg();const atual=m.das[chave];
  if(atual&&atual.pago){if(!confirm('Desmarcar o DAS de '+chave+' como pago?'))return;m.das[chave]={pago:false}}
  else{const v=prompt('Valor pago do DAS de '+chave+' (R$):','86,05');if(v===null)return;
-  m.das[chave]={pago:true,valor:parseFloat(String(v).replace(',','.'))||86.05,data:hojeISO()}}
+  m.das[chave]={pago:true,valor:parseFloat(String(v).replace(',','.'))||86.05,data:hojeISO()};
+  const card=document.querySelector('.adiantarDas')?.parentElement;
+  if(card){card.style.transition='all .7s ease';card.style.transform='translateY(60px)';
+   card.style.opacity='0';await new Promise(r=>setTimeout(r,720))}}
  await salvarMei(m)}
 async function salvarMeiConfig(){const m=meiCfg();
  m.atividade=document.getElementById('meiAtividade').value;
@@ -1011,9 +1014,7 @@ document.addEventListener('click',e=>{
  if(lixSegurou){lixSegurou=false;e.preventDefault();e.stopPropagation();return}
  document.querySelectorAll('.lixeira.mostra').forEach(b=>{
   if(!b.contains(e.target))b.classList.remove('mostra')})},true);
-document.addEventListener('pointerdown',e=>{
- document.querySelectorAll('.adiantarDas,.detalhesDas').forEach(b=>{
-  if(b.style.display!=='none'&&!b.parentElement.contains(e.target))b.style.display='none'})});
+
 function segurarDas(el){dasTimer=setTimeout(()=>{const b=el.querySelector('.adiantarDas');if(b)b.style.display='inline-block'},600)}
 function soltarDas(){clearTimeout(dasTimer)}
 function bannerDasHome(){const d=proximoDas();if(!d||d.cor!=='vermelho')return'';
@@ -1034,7 +1035,7 @@ function arquivoDasPagas(){const m=meiCfg();
  return `<details class="card"><summary style="font-size:18px;font-weight:700;cursor:pointer">🗂️ DAS pagas (${pagas.length}) ▸</summary>
  <p class="pequeno">Toca numa DAS pra mostrar os detalhes e o comprovante.</p>
  ${pagas.map(([chave,v])=>`<div style="border:1px solid #ffffff22;border-radius:12px;padding:10px;margin:8px 0"
-   onclick="this.querySelector('.detalhesDas').style.display='block'">
+   onclick="const b=this.querySelector('.detalhesDas');b.style.display=b.style.display==='none'?'block':'none'">
   <div class="linha" style="justify-content:space-between"><span>✅ <b>${rotuloDas(chave)}</b></span><b>${brl(v.valor||0)}</b></div>
   <button class="btn fantasma detalhesDas" style="width:auto;display:none;margin:6px auto 0;padding:4px 14px;font-size:13px;opacity:.75" onclick="detalhesDas('${chave}')">Mostrar detalhes</button>
  </div>`).join('')}
@@ -1092,13 +1093,13 @@ function telaMei(){const m=meiCfg();const ano=String(new Date().getFullYear());
  const pd=proximoDas();
  const cores={verde:['🟢','#37d67a','sem pressa'],amarelo:['🟡','#f2c14e','faltam 15 dias ou menos'],vermelho:['🔴','#ff5a5a','faltam 7 dias ou menos']};
  const linhasDas=pd?`<div style="border:2px solid ${cores[pd.cor][1]};border-radius:14px;padding:12px"
-  onclick="this.querySelector('.adiantarDas').style.display='inline-block'">
+  onclick="const b=this.querySelector('.adiantarDas');b.style.display=b.style.display==='none'?'inline-block':'none'">
   <div class="linha" style="justify-content:space-between"><span><b>${pd.rotulo}</b>
   <span class="pequeno">(vence ${String(pd.venc.getDate()).padStart(2,'0')}/${String(pd.venc.getMonth()+1).padStart(2,'0')})</span></span>
   <span>${cores[pd.cor][0]} ${pd.dias<0?'Atrasado há '+Math.abs(pd.dias)+' dia(s)':'faltam '+pd.dias+' dia(s)'}</span></div>
   <p class="pequeno">${cores[pd.cor][2]}${pd.cor==='verde'?' — toca aqui pra adiantar':''}</p>
   <button class="btn" style="width:100%;display:${pd.cor==='verde'?'none':'block'}" onclick="alternarDas('${pd.chave}')">Marcar pago</button>
-  <button class="btn fantasma adiantarDas" style="width:auto;display:none;margin:6px auto 0;padding:4px 14px;font-size:13px;opacity:.75" onclick="alternarDas('${pd.chave}')">Adiantar DAS — marcar pago</button>
+  <button class="btn adiantarDas" style="width:auto;display:none;margin:6px auto 0;padding:6px 18px;font-size:14px;background:#2563eb;color:#fff" onclick="alternarDas('${pd.chave}')">Adiantar DAS — marcar pago</button>
  </div>`:'<p>✅ Todos os DAS do ano pagos.</p>';
  const entradas=transacoes().filter(t=>t.kind==='entrada').slice(-15).reverse();
  return `<div class="card"><h2>🧾 PJ — Meu Negócio (MEI)</h2>
