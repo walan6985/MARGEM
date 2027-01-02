@@ -130,7 +130,7 @@ details.card summary{transition:opacity .15s ease}
 'use strict';
 const SB_URL='https://gnclbcugggauzkfdhhlw.supabase.co';
 const SB_KEY='sb_publishable_P4GPBGsw31kWMB_cLSxUyQ_vXuM6y0b';
-const VERSAO='margem-v67';
+const VERSAO='margem-v68';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -693,7 +693,7 @@ async function salvarFonte(){const nome=($('fNome').value||'').trim();
  await acao(async()=>{await criarRegistro('fonte',{nome,saldoInicial})})}
 
 function abrirPoupar(fontePre){const lista=fontes();const cfg=config();
- const guardadoMes=poupancas().filter(p=>mesLanc(p)===mesSel).reduce((s,p)=>s+ +p.valor,0);
+ const guardadoMes=poupancas().filter(p=>mesesC.includes(mesLanc(p))).reduce((s,p)=>s+ +p.valor,0);
  const pctMes=cfg.guardarMes>0?Math.min(100,guardadoMes/cfg.guardarMes*100):0;
  abrirFolha(`<h2>🔒 Poupar ${ajuda('meta')}</h2>
  <div class="pequeno">Guardado: <b>${olhoAberto?pctMeta(cfg.alvo>0?totalGuardado()/cfg.alvo*100:0):'***%'} da meta</b></div>
@@ -847,11 +847,14 @@ function extraDoMes(mes){let entrou=0,gastou=0,guardou=0;
  for(const p of poupancas())if(p.fonteId&&mesLanc(p)===mes)guardou+=+p.valor;
  return{entrou,gastou,guardou,sobrou:entrou-gastou-guardou}}
 function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia);
+ const noC=noCiclo(mesSel);const mesesC=noC?mesesDoCiclo():[mesSel];
+ const rotuloPeriodo=noC?'do ciclo '+rotuloCiclo():'de '+nomeMes(mesSel);
+ const mesAnterior=noC?somaMes(mesesC[0],-1):somaMes(mesSel,-1);
  const gd=lista.filter(t=>t.kind==='saida'&&!t.fixo);
  const gf=lista.filter(t=>t.kind==='saida'&&t.fixo);
  const ed=lista.filter(t=>t.kind==='entrada'&&!t.fixo&&!t.fonteId);
  const ef=lista.filter(t=>t.kind==='entrada'&&t.fixo&&!t.fonteId);
- const atual=extraDoMes(mesSel),anterior=extraDoMes(somaMes(mesSel,-1));
+ const atual=mesesC.reduce((a,m)=>{const e=extraDoMes(m);return{entrou:a.entrou+e.entrou,gastou:a.gastou+e.gastou,guardou:a.guardou+e.guardou,sobrou:a.sobrou+e.sobrou}},{entrou:0,gastou:0,guardou:0,sobrou:0}),anterior=extraDoMes(mesAnterior);
  const inicial=fontes().reduce((s,f)=>s+(+f.saldoInicial||0),0);
  const entrouTotal=atual.entrou+(mesSel===mesGestaoAtual()?inicial:0);
  const maior=Math.max(entrouTotal,atual.gastou,atual.guardou,totalExtra(),1);
@@ -861,7 +864,7 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
  const variacao=anterior.entrou>0?Math.round((atual.entrou-anterior.entrou)/anterior.entrou*100):null;
  const gastos=lista.filter(t=>t.kind==='saida');
  const totalGasto=gastos.reduce((s,t)=>s+ +t.valor,0);
- const ant=doMes(somaMes(mesSel,-1)).filter(t=>!t.transferencia&&t.kind==='saida');
+ const ant=doMes(mesAnterior).filter(t=>!t.transferencia&&t.kind==='saida');
  const totalAnt=ant.reduce((s,t)=>s+ +t.valor,0);
  const [ano,mm]=mesSel.split('-').map(Number);
  const diasMes=new Date(ano,mm,0).getDate();
@@ -870,20 +873,21 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
  const porDia=new Map();gastos.forEach(t=>porDia.set(t.data,(porDia.get(t.data)||0)+ +t.valor));
  const maiorDia=[...porDia.entries()].sort((a,b)=>b[1]-a[1])[0];
  const nG=gastos.filter(t=>!t.fixo).length,nGant=ant.filter(t=>!t.fixo).length;
- const guardadoMes=poupancas().filter(p=>mesLanc(p)===mesSel).reduce((s,p)=>s+ +p.valor,0);
+ const guardadoMes=poupancas().filter(p=>mesesC.includes(mesLanc(p))).reduce((s,p)=>s+ +p.valor,0);
  const fixoTotal=gf.reduce((s,t)=>s+ +t.valor,0),diarioTotal=gd.reduce((s,t)=>s+ +t.valor,0);
  const comp=totalAnt>0?Math.round((totalGasto-totalAnt)/totalAnt*100):null;
  const linhaHab=(r,v)=>`<div class="mov"><span style="flex:1">${r}</span><b>${v}</b></div>`;
  return `${seletorMes()}<div class="linha"><h2 style="margin:0">Estatísticas</h2>${ajuda('estatisticas')}</div>${estatisticaPJ()}
  <div class="card"><h2>📈 Hábitos e monitoramento</h2>
- ${linhaHab('Gasto total do mês',dinheiro(totalGasto))}
+ ${linhaHab('Gasto total '+(noC?'do ciclo':'do mês'),dinheiro(totalGasto))}
  ${linhaHab('Média por dia ('+diasContados+' dias)',dinheiro(diasContados?totalGasto/diasContados:0))}
- ${linhaHab('Gastos diários (G)',nG+' · mês anterior '+nGant)}
- ${linhaHab('Comparado ao mês anterior',comp===null?'sem mês anterior':(comp>=0?'+':'')+comp+'%')}
+ ${linhaHab('Gastos diários (G)',nG+' · antes do ciclo '+nGant)}
+ ${linhaHab('Comparado a antes do ciclo',comp===null?'sem período anterior':(comp>=0?'+':'')+comp+'%')}
  ${porSetor.length?linhaHab('Setor que mais pesou',esc(porSetor[0][0])+' · '+dinheiro(porSetor[0][1])):''}
  ${maiorDia?linhaHab('Dia de maior gasto',dataBR(maiorDia[0])+' · '+dinheiro(maiorDia[1])):''}
  ${linhaHab('Fixos × diários',dinheiro(fixoTotal)+' × '+dinheiro(diarioTotal))}
- ${linhaHab('Guardado no mês',dinheiro(guardadoMes))}
+ ${linhaHab('Guardado '+(noC?'no ciclo':'no mês'),dinheiro(guardadoMes))}
+ ${linhaHab('Total guardado (atualiza conforme entra)',dinheiro(totalGuardado()))}
  ${debitoPoupanca()>0?linhaHab('Débito com a poupança',(olhoAberto?(debitoPoupanca()/config().alvo*100).toFixed(2).replace('.',',')+'% da meta':'***%')):''}
  <h2 style="margin-top:14px">Últimos 6 meses</h2>
  ${(()=>{const linhas=[5,4,3,2,1,0].map(n=>{const m=somaMes(mesSel,-n);
@@ -899,11 +903,11 @@ function telaEstatisticas(){const lista=doMes(mesSel).filter(t=>!t.transferencia
  ${donut('Entradas diárias',mapaSetor(ed))}
  ${donut('Entradas fixas',mapaSetor(ef))}
  <div class="card"><h2>💙 Renda extra</h2>
- <div class="pequeno" style="text-transform:capitalize">Em ${nomeMes(mesSel)}:</div>
- ${linhaHab('Entrou no mês',dinheiro(atual.entrou))}
- ${linhaHab('Gastou no mês',dinheiro(atual.gastou))}
- ${linhaHab('Guardou no mês',dinheiro(atual.guardou))}
- ${linhaHab('Sobrou no mês',dinheiro(atual.sobrou))}
+ <div class="pequeno" style="text-transform:capitalize">${noC?'No ciclo '+rotuloCiclo()+' (dezembro não fechou, não é mês novo)':'Em '+nomeMes(mesSel)}:</div>
+ ${linhaHab('Entrou no período',dinheiro(atual.entrou))}
+ ${linhaHab('Gastou no período',dinheiro(atual.gastou))}
+ ${linhaHab('Guardou no período',dinheiro(atual.guardou))}
+ ${linhaHab('Sobrou no período',dinheiro(atual.sobrou))}
  <div style="border-top:1px solid rgba(255,255,255,.12);margin:10px 0;padding-top:10px">
  ${linhaHab('Saldo total das fontes (hoje)',dinheiro(totalExtra()))}
  <div class="pequeno">É tudo que tem nas fontes juntas, desde o começo — não é só deste mês.</div>
@@ -1087,11 +1091,15 @@ function arquivoDasPagas(){const m=meiCfg();
  return `<details class="card"><summary style="font-size:18px;font-weight:700;cursor:pointer">🗂️ DAS pagas (${pagas.length}) ▸</summary>
  <p class="pequeno">Toca numa DAS pra mostrar os detalhes e o comprovante.</p>
  ${pagas.map(([chave,v])=>`<div style="border:1px solid #ffffff22;border-radius:12px;padding:10px;margin:8px 0"
-   onclick="const b=this.querySelector('.detalhesDas');b.style.display=b.style.display==='none'?'block':'none'">
+   onpointerdown="segurarDasPaga(this)" onpointerup="soltarDasPaga()" onpointerleave="soltarDasPaga()">
   <div class="linha" style="justify-content:space-between"><span>✅ <b>${rotuloDas(chave)}</b></span><b>${brl(v.valor||0)}</b></div>
-  <button class="btn fantasma detalhesDas" style="width:auto;display:none;margin:6px auto 0;padding:4px 14px;font-size:13px;opacity:.75" onclick="detalhesDas('${chave}')">Mostrar detalhes</button>
+  <span class="detalhesDas" style="display:none;text-align:center">
+  <button class="btn fantasma" style="width:auto;margin:6px 4px 0;padding:4px 14px;font-size:13px;opacity:.85" onclick="detalhesDas('${chave}')">Mostrar detalhes</button>
+  <button class="btn fantasma" style="width:auto;margin:6px 4px 0;padding:4px 14px;font-size:13px;color:#f87171" onclick="excluirDasPaga('${chave}')">Excluir</button></span>
  </div>`).join('')}
  <button class="btn fantasma mini" style="display:block;margin:8px auto 0;padding:4px 14px;font-size:13px;opacity:.8" onclick="exportarDasPagas()">📄 Exportar todas</button></details>`}
+async function excluirDasPaga(chave){if(!confirm('Excluir a '+rotuloDas(chave)+' do arquivo? Ela volta a ficar em aberto.'))return;
+ const m=meiCfg();delete m.das[chave];await salvarMei(m);registrarAcao('Excluiu DAS paga do arquivo: '+chave)}
 function detalhesDas(chave){const m=meiCfg();const v=m.das[chave]||{};
  const[aa,mm]=chave.split('-');const venc=new Date(+aa,+mm,20);
  abrirFolha(`<h2>✅ ${rotuloDas(chave)}</h2>
